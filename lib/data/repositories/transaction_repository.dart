@@ -21,6 +21,7 @@ class TransactionRepository {
     required int amount,
     String? note,
     String source = TransactionSource.manual,
+    String category = TransactionCategory.other,
     DateTime? timestamp,
   }) {
     return _db.addTransactionAndUpdateBalance(
@@ -29,6 +30,7 @@ class TransactionRepository {
       amount: amount,
       note: note,
       source: source,
+      category: category,
       timestamp: timestamp,
     );
   }

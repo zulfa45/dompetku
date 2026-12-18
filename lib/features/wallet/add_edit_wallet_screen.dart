@@ -349,14 +349,14 @@ class _AddEditWalletScreenState extends ConsumerState<AddEditWalletScreen> {
           maskedLabel: _maskedLabelController.text.trim(),
           androidPackage: drift.Value(_androidPackageController.text.trim().isEmpty ? null : _androidPackageController.text.trim()),
           deepLink: drift.Value(_deepLinkController.text.trim().isEmpty ? null : _deepLinkController.text.trim()),
-          balance: drift.Value(initialBalance),
+          balance: const drift.Value(0),
           sortOrder: drift.Value(currentWallets.length),
           createdAt: now,
           updatedAt: now,
         ),
       );
 
-      // Jika saldo awal > 0, catat transaksi awal agar riwayat audit lengkap sesuai PRD
+      // Jika saldo awal > 0, catat transaksi awal agar saldo terupdate & riwayat audit lengkap sesuai PRD
       if (initialBalance > 0) {
         final txRepo = ref.read(transactionRepositoryProvider);
         await txRepo.recordTransaction(

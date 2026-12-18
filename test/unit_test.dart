@@ -1,11 +1,16 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dompetku/core/currency_formatter.dart';
 import 'package:dompetku/core/crypto_utils.dart';
 import 'package:dompetku/core/constants.dart';
 import 'package:dompetku/data/db/app_database.dart';
+import 'package:dompetku/data/repositories/settings_repository.dart';
 import 'package:dompetku/data/repositories/wallet_repository.dart';
 import 'package:dompetku/data/repositories/transaction_repository.dart';
+import 'package:dompetku/platform/ai_agent_service.dart';
 import 'package:dompetku/platform/notifications.dart';
 import 'package:dompetku/platform/notification_parser.dart';
 
@@ -59,12 +64,33 @@ void main() {
       await db.close();
     });
 
-    test('Seed awal menghasilkan 4 dompet bawaan', () async {
+    test('Seed awal menghasilkan 5 dompet bawaan termasuk Uang Cash', () async {
       await db.seedDefaultWallets();
       final wallets = await walletRepo.getAllWallets();
-      expect(wallets.length, 4);
-      expect(wallets.map((w) => w.name).toList(), containsAll(['DANA', 'OVO', 'GoPay', 'ShopeePay']));
+      expect(wallets.length, 5);
+      expect(
+        wallets.map((w) => w.name).toList(),
+        containsAll(['DANA', 'OVO', 'GoPay', 'ShopeePay', 'Uang Cash']),
+      );
       expect(wallets.every((w) => w.balance == 0), true);
+      final cash = wallets.firstWhere((w) => w.name == 'Uang Cash');
+      expect(cash.androidPackage, isNull);
+      expect(cash.deepLink, isNull);
+    });
+
+    test('restoreMissingDefaultWallets mengembalikan template yang terhapus tanpa duplikasi', () async {
+      await db.seedDefaultWallets();
+      var wallets = await walletRepo.getAllWallets();
+      final cash = wallets.firstWhere((w) => w.name == 'Uang Cash');
+      await walletRepo.deleteWallet(cash.id);
+
+      wallets = await walletRepo.getAllWallets();
+      expect(wallets.length, 4);
+
+      await db.restoreMissingDefaultWallets();
+      wallets = await walletRepo.getAllWallets();
+      expect(wallets.length, 5);
+      expect(wallets.any((w) => w.name == 'Uang Cash'), true);
     });
 
     test('Aturan Saldo & Transaksi: Top Up dan Expense mengubah saldo dan mencatat transaksi', () async {
@@ -142,6 +168,80 @@ void main() {
       final remainingTx = await db.watchTransactionsForWallet(gopay.id).first;
       expect(remainingTx.isEmpty, true);
     });
+
+    test('Tabungan (SavingsGoal): setor dan tarik memperbarui saldo dompet dan tabungan secara atomic', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final cash = wallets.firstWhere((w) => w.name == 'Uang Cash');
+
+      await txRepo.recordTransaction(
+        walletId: cash.id,
+        type: TransactionType.topUp,
+        amount: 200000,
+        category: TransactionCategory.salary,
+      );
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await db.insertSavingsGoal(
+        SavingsGoalsCompanion.insert(
+          id: 'goal-1',
+          name: 'Dana Darurat',
+          targetAmount: 500000,
+          currentAmount: const Value(0),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await db.allocateToSavings(goalId: 'goal-1', walletId: cash.id, amount: 75000);
+      var updatedCash = await walletRepo.getWalletById(cash.id);
+      var goals = await db.getAllSavingsGoals();
+      expect(updatedCash?.balance, 125000);
+      expect(goals.first.currentAmount, 75000);
+
+      await db.withdrawFromSavings(goalId: 'goal-1', walletId: cash.id, amount: 25000);
+      updatedCash = await walletRepo.getWalletById(cash.id);
+      goals = await db.getAllSavingsGoals();
+      expect(updatedCash?.balance, 150000);
+      expect(goals.first.currentAmount, 50000);
+    });
+
+    test('Rencana Bulanan (MonthlyPlan): tambah pos dan catat realisasi dengan potong dompet', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final dana = wallets.firstWhere((w) => w.name == 'DANA');
+
+      await txRepo.recordTransaction(
+        walletId: dana.id,
+        type: TransactionType.topUp,
+        amount: 2500000,
+        category: TransactionCategory.salary,
+      );
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await db.insertMonthlyPlan(
+        MonthlyPlansCompanion.insert(
+          id: 'plan-1',
+          title: 'Cicilan & Tanggungan',
+          allocationType: MonthlyPlanType.obligation,
+          plannedAmount: 750000,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await db.addMonthlyPlanRealization(
+        planId: 'plan-1',
+        amount: 250000,
+        walletId: dana.id,
+      );
+
+      final plans = await db.getAllMonthlyPlans();
+      final updatedDana = await walletRepo.getWalletById(dana.id);
+      expect(plans.length, 1);
+      expect(plans.first.realizedAmount, 250000);
+      expect(updatedDana?.balance, 2250000);
+    });
   });
 
   group('NotificationParser Tests (Fase 2)', () {
@@ -214,6 +314,54 @@ void main() {
       expect(result.status, NotificationParseStatus.ignored);
     });
 
+    test('Notifikasi promo dengan kata berhasil dan top up tetap diabaikan (ignored)', () {
+      final notif = TransactionNotification(
+        packageName: 'id.dana',
+        title: 'Selamat! Kamu Berhasil!',
+        text: 'Klaim voucher cashback top up Rp50.000 khusus untukmu',
+        timestamp: DateTime.now(),
+      );
+
+      final result = NotificationParser.parse(notif, sampleWallets);
+      expect(result.status, NotificationParseStatus.ignored);
+    });
+
+    test('Notifikasi ajakan isi saldo / top up non-transaksi diabaikan (ignored)', () {
+      final notif = TransactionNotification(
+        packageName: 'id.dana',
+        title: 'Isi Saldo Sekarang!',
+        text: 'Yuk top up DANA minimal Rp50.000 dan menangkan undian!',
+        timestamp: DateTime.now(),
+      );
+
+      final result = NotificationParser.parse(notif, sampleWallets);
+      expect(result.status, NotificationParseStatus.ignored);
+    });
+
+    test('Notifikasi info saldo atau limit non-transaksi dari e-wallet diabaikan (ignored)', () {
+      final notif = TransactionNotification(
+        packageName: 'com.gojek.app',
+        title: 'Info Akun GoPay',
+        text: 'Saldo GoPay kamu saat ini Rp150.000',
+        timestamp: DateTime.now(),
+      );
+
+      final result = NotificationParser.parse(notif, sampleWallets);
+      expect(result.status, NotificationParseStatus.ignored);
+    });
+
+    test('Notifikasi transaksi gagal atau menunggu pembayaran diabaikan (ignored)', () {
+      final notif = TransactionNotification(
+        packageName: 'id.dana',
+        title: 'Top Up Gagal',
+        text: 'Top up sebesar Rp100.000 gagal diproses',
+        timestamp: DateTime.now(),
+      );
+
+      final result = NotificationParser.parse(notif, sampleWallets);
+      expect(result.status, NotificationParseStatus.ignored);
+    });
+
     test('Notifikasi dengan nominal tanpa dompet terdaftar menjadi ambigu (F-12)', () {
       final notif = TransactionNotification(
         packageName: 'com.unknown.bank',
@@ -225,6 +373,117 @@ void main() {
       final result = NotificationParser.parse(notif, sampleWallets);
       expect(result.status, NotificationParseStatus.ambiguous);
       expect(result.amount, 75000);
+    });
+
+    test('ParsedTransaction equality memungkinkan penghapusan pending setelah disetujui', () {
+      final ts = DateTime(2026, 12, 17, 10, 0);
+      final original = ParsedTransaction(
+        status: NotificationParseStatus.ambiguous,
+        type: TransactionType.expense,
+        amount: 50000,
+        note: 'Pembayaran',
+        rawTitle: 'Transaksi Sukses',
+        rawText: 'Pembayaran Rp50.000',
+        timestamp: ts,
+      );
+      final approvedCopy = ParsedTransaction(
+        status: NotificationParseStatus.parsed,
+        walletId: 'w-dana',
+        type: TransactionType.topUp,
+        amount: 50000,
+        note: 'Pembayaran',
+        rawTitle: 'Transaksi Sukses',
+        rawText: 'Pembayaran Rp50.000',
+        timestamp: ts,
+      );
+
+      expect(original == approvedCopy, true);
+      expect(original.hashCode == approvedCopy.hashCode, true);
+    });
+  });
+
+  group('AiAgentService Offline Fallback Tests', () {
+    test('Advisor offline menghasilkan ringkasan arus kas dan saran kategori terbesar', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      const secureStorage = FlutterSecureStorage();
+      final settingsRepo = SettingsRepository(prefs, secureStorage);
+      final ai = AiAgentService(settingsRepo);
+
+      const snapshot = FinancialSnapshot(
+        totalWalletBalance: 1500000,
+        monthlyIncome: 3000000,
+        monthlyExpense: 1500000,
+        totalSaved: 500000,
+        totalSavingsTarget: 1000000,
+        expenseByCategory: {
+          TransactionCategory.food: 900000,
+          TransactionCategory.transport: 600000,
+        },
+        wallets: [],
+        savingsGoals: [],
+      );
+
+      final reply = await ai.askAdvisor(
+        question: 'Kategori apa yang paling boros?',
+        snapshot: snapshot,
+      );
+      expect(reply.usedCloudAi, false);
+      expect(reply.text, contains('Makanan & Minuman'));
+    });
+
+    test('parseOfflineChatTransaction mencatat pengeluaran & pemasukan via chat tanpa API Key', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final ai = AiAgentService(SettingsRepository(prefs, const FlutterSecureStorage()));
+
+      final wallets = [
+        Wallet(
+          id: 'w-cash',
+          name: 'Uang Cash',
+          colorHex: '#059669',
+          maskedLabel: 'TUNAI • IDR',
+          androidPackage: null,
+          deepLink: null,
+          balance: 100000,
+          sortOrder: 0,
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+        Wallet(
+          id: 'w-dana',
+          name: 'DANA',
+          colorHex: '#108EE9',
+          maskedLabel: '•••• 1089',
+          androidPackage: 'id.dana',
+          deepLink: 'dana://',
+          balance: 50000,
+          sortOrder: 1,
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+      ];
+
+      final tx1 = ai.parseOfflineChatTransaction('Beli kopi 25rb pakai cash', wallets);
+      expect(tx1, isNotNull);
+      expect(tx1!.type, TransactionType.expense);
+      expect(tx1.amount, 25000);
+      expect(tx1.wallet.id, 'w-cash');
+      expect(tx1.category, TransactionCategory.food);
+
+      final tx2 = ai.parseOfflineChatTransaction('Pemasukan gaji 2jt ke DANA', wallets);
+      expect(tx2, isNotNull);
+      expect(tx2!.type, TransactionType.topUp);
+      expect(tx2.amount, 2000000);
+      expect(tx2.wallet.id, 'w-dana');
+      expect(tx2.category, TransactionCategory.salary);
+
+      final question = ai.parseOfflineChatTransaction('Kategori apa yang paling boros?', wallets);
+      expect(question, isNull);
     });
   });
 }

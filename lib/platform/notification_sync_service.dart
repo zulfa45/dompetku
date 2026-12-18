@@ -106,13 +106,23 @@ class NotificationSyncService {
       if (notif.id != null) processedIds.add(notif.id!);
 
       final dedupeKey = '${notif.packageName}:${notif.title}:${notif.text}';
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final notifTime = notif.timestamp.millisecondsSinceEpoch;
       if (_processedDedupeCache.containsKey(dedupeKey)) {
-        continue;
+        final lastTime = _processedDedupeCache[dedupeKey]!;
+        if ((notifTime - lastTime).abs() < 15000) {
+          continue;
+        }
       }
-      _processedDedupeCache[dedupeKey] = now;
+      _processedDedupeCache[dedupeKey] = notifTime;
 
-      final parsed = NotificationParser.parse(notif, wallets);
+      var parsed = NotificationParser.parse(notif, wallets);
+      if (parsed.status == NotificationParseStatus.ambiguous) {
+        parsed = await _ref.read(aiAgentServiceProvider).validateNotification(
+              notification: notif,
+              availableWallets: wallets,
+              localParsed: parsed,
+            );
+      }
       if (parsed.status == NotificationParseStatus.parsed && parsed.walletId != null) {
         // Catat mutasi dengan waktu ASLI (postTime) saat notifikasi tiba
         await _txRepo.recordTransaction(
@@ -168,8 +178,15 @@ class NotificationSyncService {
     final wallets = await _walletRepo.getAllWallets();
     if (wallets.isEmpty) return;
 
-    // 3. Parsing notifikasi
-    final parsed = NotificationParser.parse(notification, wallets);
+    // 3. Parsing notifikasi (dengan validasi AI Agent jika ambigu)
+    var parsed = NotificationParser.parse(notification, wallets);
+    if (parsed.status == NotificationParseStatus.ambiguous) {
+      parsed = await _ref.read(aiAgentServiceProvider).validateNotification(
+            notification: notification,
+            availableWallets: wallets,
+            localParsed: parsed,
+          );
+    }
 
     if (parsed.status == NotificationParseStatus.parsed && parsed.walletId != null) {
       // Skenario F-11: Transaksi pasti -> sinkronisasi otomatis langsung!

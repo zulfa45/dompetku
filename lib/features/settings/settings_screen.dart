@@ -319,6 +319,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with WidgetsBin
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
+              final wallets = await ref.read(walletRepositoryProvider).getAllWallets();
+              if (wallets.isEmpty) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Tambahkan minimal 1 kartu dompet terlebih dahulu.')),
+                  );
+                }
+                return;
+              }
               // Simulasikan notifikasi Top Up DANA Rp50.000
               final syncService = ref.read(notificationSyncServiceProvider);
               await syncService.approveAmbiguousTransaction(
@@ -331,7 +340,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with WidgetsBin
                   rawText: 'Saldo DANA Anda bertambah Rp50.000',
                   timestamp: DateTime.now(),
                 ),
-                (await ref.read(walletRepositoryProvider).getAllWallets()).first.id,
+                wallets.first.id,
               );
             },
             child: const Text('Uji Top Up (+Rp50rb)'),
@@ -343,6 +352,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with WidgetsBin
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
+              final wallets = await ref.read(walletRepositoryProvider).getAllWallets();
+              if (wallets.isEmpty) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Tambahkan minimal 1 kartu dompet terlebih dahulu.')),
+                  );
+                }
+                return;
+              }
               // Simulasikan notifikasi Pembayaran Rp25.000
               final syncService = ref.read(notificationSyncServiceProvider);
               await syncService.approveAmbiguousTransaction(
@@ -355,7 +373,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with WidgetsBin
                   rawText: 'Anda telah membayar Rp25.000',
                   timestamp: DateTime.now(),
                 ),
-                (await ref.read(walletRepositoryProvider).getAllWallets()).first.id,
+                wallets.first.id,
               );
             },
             child: const Text('Uji Bayar (-Rp25rb)'),
@@ -386,7 +404,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with WidgetsBin
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await ref.read(databaseProvider).seedDefaultWallets();
+              await ref.read(databaseProvider).restoreMissingDefaultWallets();
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Template bawaan berhasil diperbarui.')),

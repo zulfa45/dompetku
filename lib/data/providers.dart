@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/constants.dart';
+import '../platform/ai_agent_service.dart';
 import 'db/app_database.dart';
 import 'repositories/settings_repository.dart';
 import 'repositories/transaction_repository.dart';
@@ -65,6 +67,61 @@ final walletTransactionsStreamProvider = StreamProvider.family<List<Transaction>
 final allTransactionsStreamProvider = StreamProvider<List<Transaction>>((ref) {
   final repo = ref.watch(transactionRepositoryProvider);
   return repo.watchAllTransactions();
+});
+
+final savingsGoalsStreamProvider = StreamProvider<List<SavingsGoal>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.watchAllSavingsGoals();
+});
+
+final monthlyPlansStreamProvider = StreamProvider<List<MonthlyPlan>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.watchAllMonthlyPlans();
+});
+
+final aiAgentServiceProvider = Provider<AiAgentService>((ref) {
+  final settingsRepo = ref.watch(settingsRepositoryProvider);
+  return AiAgentService(settingsRepo);
+});
+
+final financialSnapshotProvider = Provider<FinancialSnapshot>((ref) {
+  final wallets = ref.watch(walletsStreamProvider).valueOrNull ?? [];
+  final transactions = ref.watch(allTransactionsStreamProvider).valueOrNull ?? [];
+  final savingsGoals = ref.watch(savingsGoalsStreamProvider).valueOrNull ?? [];
+  final monthlyPlans = ref.watch(monthlyPlansStreamProvider).valueOrNull ?? [];
+
+  final now = DateTime.now();
+  final monthStart = DateTime(now.year, now.month, 1).millisecondsSinceEpoch;
+
+  int monthlyIncome = 0;
+  int monthlyExpense = 0;
+  final Map<String, int> expenseByCategory = {};
+
+  for (final tx in transactions) {
+    if (tx.createdAt < monthStart) continue;
+    if (tx.type == TransactionType.topUp) {
+      monthlyIncome += tx.amount;
+    } else if (tx.type == TransactionType.expense) {
+      monthlyExpense += tx.amount;
+      expenseByCategory[tx.category] = (expenseByCategory[tx.category] ?? 0) + tx.amount;
+    }
+  }
+
+  final totalWalletBalance = wallets.fold<int>(0, (sum, w) => sum + w.balance);
+  final totalSaved = savingsGoals.fold<int>(0, (sum, g) => sum + g.currentAmount);
+  final totalSavingsTarget = savingsGoals.fold<int>(0, (sum, g) => sum + g.targetAmount);
+
+  return FinancialSnapshot(
+    totalWalletBalance: totalWalletBalance,
+    monthlyIncome: monthlyIncome,
+    monthlyExpense: monthlyExpense,
+    totalSaved: totalSaved,
+    totalSavingsTarget: totalSavingsTarget,
+    expenseByCategory: expenseByCategory,
+    wallets: wallets,
+    savingsGoals: savingsGoals,
+    monthlyPlans: monthlyPlans,
+  );
 });
 
 // --- TOTAL SALDO PROVIDER ---
@@ -169,11 +226,39 @@ class AppLockNotifier extends StateNotifier<AppLockState> {
   }
 
   Future<bool> verifyAndUnlockWithPin(String pin) async {
+    final lockoutUntil = _repo.getPinLockoutUntil();
+    if (lockoutUntil != null && DateTime.now().millisecondsSinceEpoch < lockoutUntil) {
+      return false;
+    }
+
     final ok = await _repo.verifyPin(pin);
     if (ok) {
+      await _repo.setFailedPinAttempts(0);
+      await _repo.setPinLockoutUntil(null);
       state = state.copyWith(isUnlocked: true);
     }
     return ok;
+  }
+
+  /// Mencatat percobaan PIN gagal (saat panjang >= 6) dan mengaktifkan lockout 30 detik setelah 5x gagal
+  Future<int> registerFailedPinAttempt() async {
+    final attempts = _repo.getFailedPinAttempts() + 1;
+    await _repo.setFailedPinAttempts(attempts);
+    if (attempts >= 5) {
+      final lockoutUntil = DateTime.now().add(const Duration(seconds: 30)).millisecondsSinceEpoch;
+      await _repo.setPinLockoutUntil(lockoutUntil);
+      await _repo.setFailedPinAttempts(0);
+      return 30;
+    }
+    return 0;
+  }
+
+  int getRemainingLockoutSeconds() {
+    final lockoutUntil = _repo.getPinLockoutUntil();
+    if (lockoutUntil == null) return 0;
+    final diffMs = lockoutUntil - DateTime.now().millisecondsSinceEpoch;
+    if (diffMs <= 0) return 0;
+    return (diffMs / 1000).ceil();
   }
 
   Future<bool> authenticateWithBiometrics() async {

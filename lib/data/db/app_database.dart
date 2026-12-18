@@ -30,24 +30,70 @@ class Transactions extends Table {
   IntColumn get amount => integer()(); // Nominal transaksi
   TextColumn get note => text().nullable()();
   TextColumn get source => text().withDefault(const Constant('manual'))(); // manual, notification
+  TextColumn get category => text().withDefault(const Constant('Lainnya'))();
   IntColumn get createdAt => integer()();
 
   @override
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Wallets, Transactions])
-class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? e]) : super(e ?? driftDatabase(name: 'dompetku_db'));
+/// Skema tabel SavingsGoals (Kantong / Target Tabungan)
+class SavingsGoals extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  IntColumn get targetAmount => integer()();
+  IntColumn get currentAmount => integer().withDefault(const Constant(0))();
+  TextColumn get colorHex => text().withDefault(const Constant('#D4AF37'))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
 
   @override
-  int get schemaVersion => 1;
+  Set<Column> get primaryKey => {id};
+}
+
+/// Skema tabel MonthlyPlans (Rencana Alokasi Bulanan: Spend, Tabungan/Investasi, Tanggungan)
+class MonthlyPlans extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get allocationType => text()(); // spend, savings_invest, obligation
+  IntColumn get plannedAmount => integer()();
+  IntColumn get realizedAmount => integer().withDefault(const Constant(0))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Wallets, Transactions, SavingsGoals, MonthlyPlans])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? e])
+      : super(e ??
+            driftDatabase(
+              name: 'dompetku_db',
+              web: DriftWebOptions(
+                sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                driftWorker: Uri.parse('drift_worker.js'),
+              ),
+            ));
+
+  @override
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
           await seedDefaultWallets();
+        },
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.addColumn(transactions, transactions.category);
+            await m.createTable(savingsGoals);
+          }
+          if (from < 3) {
+            await m.createTable(monthlyPlans);
+          }
         },
         beforeOpen: (details) async {
           // Aktifkan foreign keys SQLite
@@ -70,14 +116,45 @@ class AppDatabase extends _$AppDatabase {
           name: t.name,
           colorHex: t.colorHex,
           maskedLabel: t.maskedLabel,
-          androidPackage: Value(t.androidPackage),
-          deepLink: Value(t.deepLink),
+          androidPackage: Value(t.androidPackage.isEmpty ? null : t.androidPackage),
+          deepLink: Value(t.deepLink.isEmpty ? null : t.deepLink),
           balance: const Value(0),
           sortOrder: Value(i),
           createdAt: now,
           updatedAt: now,
         ),
       );
+    }
+  }
+
+  /// Menambahkan kembali template bawaan yang hilang tanpa menghapus kartu yang sudah ada
+  Future<void> restoreMissingDefaultWallets() async {
+    final existing = await getAllWallets();
+    final existingNames = existing.map((w) => w.name.trim().toLowerCase()).toSet();
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    const uuid = Uuid();
+    int nextOrder = existing.isEmpty
+        ? 0
+        : existing.map((w) => w.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+
+    for (final t in DefaultWalletTemplates.templates) {
+      if (!existingNames.contains(t.name.trim().toLowerCase())) {
+        await into(wallets).insert(
+          WalletsCompanion.insert(
+            id: uuid.v4(),
+            name: t.name,
+            colorHex: t.colorHex,
+            maskedLabel: t.maskedLabel,
+            androidPackage: Value(t.androidPackage.isEmpty ? null : t.androidPackage),
+            deepLink: Value(t.deepLink.isEmpty ? null : t.deepLink),
+            balance: const Value(0),
+            sortOrder: Value(nextOrder++),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
     }
   }
 
@@ -136,6 +213,7 @@ class AppDatabase extends _$AppDatabase {
     required int amount,
     String? note,
     String source = TransactionSource.manual,
+    String category = TransactionCategory.other,
     DateTime? timestamp,
   }) async {
     await transaction(() async {
@@ -164,6 +242,7 @@ class AppDatabase extends _$AppDatabase {
           amount: amount,
           note: Value(note),
           source: Value(source),
+          category: Value(category),
           createdAt: now,
         ),
       );
@@ -198,5 +277,149 @@ class AppDatabase extends _$AppDatabase {
         note: note ?? 'Penyesuaian saldo manual',
       );
     });
+  }
+
+  // --- QUERY TABUNGAN (SAVINGS GOALS) ---
+
+  Stream<List<SavingsGoal>> watchAllSavingsGoals() {
+    return (select(savingsGoals)..orderBy([(t) => OrderingTerm(expression: t.createdAt)])).watch();
+  }
+
+  Future<List<SavingsGoal>> getAllSavingsGoals() {
+    return (select(savingsGoals)..orderBy([(t) => OrderingTerm(expression: t.createdAt)])).get();
+  }
+
+  Future<int> insertSavingsGoal(SavingsGoalsCompanion goal) {
+    return into(savingsGoals).insert(goal);
+  }
+
+  Future<int> deleteSavingsGoal(String id) {
+    return (delete(savingsGoals)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// Menyetor dana dari dompet ke target tabungan secara atomic
+  Future<void> allocateToSavings({
+    required String goalId,
+    required String walletId,
+    required int amount,
+    String? note,
+  }) async {
+    if (amount <= 0) throw Exception('Nominal setoran harus lebih dari 0');
+    await transaction(() async {
+      final goal = await (select(savingsGoals)..where((t) => t.id.equals(goalId))).getSingleOrNull();
+      if (goal == null) throw Exception('Target tabungan tidak ditemukan');
+
+      await addTransactionAndUpdateBalance(
+        walletId: walletId,
+        type: TransactionType.expense,
+        amount: amount,
+        category: TransactionCategory.savings,
+        note: note ?? 'Setor tabungan: ${goal.name}',
+      );
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await (update(savingsGoals)..where((t) => t.id.equals(goalId))).write(
+        SavingsGoalsCompanion(
+          currentAmount: Value(goal.currentAmount + amount),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  /// Menarik dana dari target tabungan kembali ke dompet secara atomic
+  Future<void> withdrawFromSavings({
+    required String goalId,
+    required String walletId,
+    required int amount,
+    String? note,
+  }) async {
+    if (amount <= 0) throw Exception('Nominal penarikan harus lebih dari 0');
+    await transaction(() async {
+      final goal = await (select(savingsGoals)..where((t) => t.id.equals(goalId))).getSingleOrNull();
+      if (goal == null) throw Exception('Target tabungan tidak ditemukan');
+      if (amount > goal.currentAmount) {
+        throw Exception('Nominal penarikan melebihi saldo tabungan');
+      }
+
+      await addTransactionAndUpdateBalance(
+        walletId: walletId,
+        type: TransactionType.topUp,
+        amount: amount,
+        category: TransactionCategory.savings,
+        note: note ?? 'Tarik tabungan: ${goal.name}',
+      );
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await (update(savingsGoals)..where((t) => t.id.equals(goalId))).write(
+        SavingsGoalsCompanion(
+          currentAmount: Value(goal.currentAmount - amount),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  // --- QUERY RENCANA BULANAN (MONTHLY PLANS) ---
+
+  Stream<List<MonthlyPlan>> watchAllMonthlyPlans() {
+    return (select(monthlyPlans)..orderBy([(t) => OrderingTerm(expression: t.createdAt)])).watch();
+  }
+
+  Future<List<MonthlyPlan>> getAllMonthlyPlans() {
+    return (select(monthlyPlans)..orderBy([(t) => OrderingTerm(expression: t.createdAt)])).get();
+  }
+
+  Future<int> insertMonthlyPlan(MonthlyPlansCompanion plan) {
+    return into(monthlyPlans).insert(plan);
+  }
+
+  Future<void> addMonthlyPlanRealization({
+    required String planId,
+    required int amount,
+    String? walletId,
+  }) async {
+    if (amount <= 0) throw Exception('Nominal harus lebih dari 0');
+    await transaction(() async {
+      final plan = await (select(monthlyPlans)..where((t) => t.id.equals(planId))).getSingleOrNull();
+      if (plan == null) throw Exception('Pos rencana tidak ditemukan');
+
+      if (walletId != null) {
+        final category = plan.allocationType == MonthlyPlanType.savingsInvest
+            ? TransactionCategory.savings
+            : plan.allocationType == MonthlyPlanType.obligation
+                ? TransactionCategory.bills
+                : TransactionCategory.other;
+        await addTransactionAndUpdateBalance(
+          walletId: walletId,
+          type: TransactionType.expense,
+          amount: amount,
+          category: category,
+          note: 'Realisasi rencana: ${plan.title}',
+        );
+      }
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await (update(monthlyPlans)..where((t) => t.id.equals(planId))).write(
+        MonthlyPlansCompanion(
+          realizedAmount: Value(plan.realizedAmount + amount),
+          updatedAt: Value(now),
+        ),
+      );
+    });
+  }
+
+  Future<void> resetMonthlyPlanRealizations() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await update(monthlyPlans).write(
+      MonthlyPlansCompanion(
+        realizedAmount: const Value(0),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  Future<int> deleteMonthlyPlan(String id) {
+    return (delete(monthlyPlans)..where((t) => t.id.equals(id))).go();
   }
 }

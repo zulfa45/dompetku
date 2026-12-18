@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants.dart';
+import '../home/home_shell.dart';
 import '../lock/lock_screen.dart';
-import '../wallet/wallet_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -54,7 +54,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 800),
           pageBuilder: (_, __, ___) => const LockScreen(
-            child: WalletScreen(),
+            child: HomeShell(),
           ),
           transitionsBuilder: (_, animation, __, child) {
             return FadeTransition(

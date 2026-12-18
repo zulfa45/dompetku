@@ -185,25 +185,28 @@ class _WalletCardStackState extends State<WalletCardStack> {
           const SizedBox(height: 12),
           Row(
             children: [
-              // Tombol Buka App
-              Expanded(
-                flex: 4,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    widget.onOpenApp(wallet);
-                  },
-                  icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                  label: const Text('Buka App'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentGold,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    elevation: 4,
+              // Tombol Buka App (hanya jika dompet memiliki aplikasi eksternal)
+              if ((wallet.androidPackage?.trim().isNotEmpty ?? false) ||
+                  (wallet.deepLink?.trim().isNotEmpty ?? false)) ...[
+                Expanded(
+                  flex: 4,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      widget.onOpenApp(wallet);
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                    label: const Text('Buka App'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentGold,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      elevation: 4,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               // Tombol Detail & Riwayat
               Expanded(
                 flex: 4,

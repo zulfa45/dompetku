@@ -277,7 +277,10 @@ class WalletCardWidget extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (showOpenButton && onOpenApp != null)
+                          if (showOpenButton &&
+                              onOpenApp != null &&
+                              ((wallet.androidPackage?.trim().isNotEmpty ?? false) ||
+                                  (wallet.deepLink?.trim().isNotEmpty ?? false)))
                             ElevatedButton.icon(
                               onPressed: onOpenApp,
                               icon: const Icon(Icons.open_in_new_rounded, size: 16),

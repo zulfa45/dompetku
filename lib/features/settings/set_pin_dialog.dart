@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants.dart';
 import '../../data/providers.dart';
@@ -45,6 +46,7 @@ class _SetPinDialogState extends ConsumerState<SetPinDialog> {
             TextField(
               controller: _pinController,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               obscureText: true,
               maxLength: 6,
               autofocus: true,
@@ -57,6 +59,7 @@ class _SetPinDialogState extends ConsumerState<SetPinDialog> {
             TextField(
               controller: _confirmPinController,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               obscureText: true,
               maxLength: 6,
               decoration: const InputDecoration(
@@ -95,7 +98,7 @@ class _SetPinDialogState extends ConsumerState<SetPinDialog> {
     final pin = _pinController.text.trim();
     final confirm = _confirmPinController.text.trim();
 
-    if (pin.length < 4 || pin.length > 6) {
+    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
       setState(() => _error = 'PIN harus terdiri dari 4 sampai 6 digit angka');
       return;
     }

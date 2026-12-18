@@ -31,37 +31,76 @@ class ParsedTransaction {
     required this.rawText,
     required this.timestamp,
   });
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ParsedTransaction &&
+        other.rawTitle == rawTitle &&
+        other.rawText == rawText &&
+        other.amount == amount &&
+        other.timestamp == timestamp;
+  }
+
+  @override
+  int get hashCode => Object.hash(rawTitle, rawText, amount, timestamp);
 }
 
 class NotificationParser {
-  // Kata kunci pengabaian (promo, marketing, tips, voucher)
+  // Kata kunci pengabaian (promo, marketing, tips, voucher, OTP, ajakan, gagal)
   static final List<String> _ignoreKeywords = [
-    'promo', 'diskon', 'voucher', 'cashback hingga', 'kupon',
-    'ajak teman', 'klaim hadiah', 'klaim reward', 'tips', 'suka-suka',
-    'bunga', 'rekomendasi', 'peringatan masuk akun', 'kode otp'
+    'promo', 'diskon', 'voucher', 'cashback', 'kupon',
+    'ajak teman', 'klaim hadiah', 'klaim reward', 'klaim voucher',
+    'klaim bonus', 'bonus saldo', 'undian', 'menangkan', 'hadiah',
+    'gratis', 'hemat ', 'potongan', 'flash sale', 'ekstra', 'spesial',
+    'khusus untukmu', 'jangan lewatkan', 'berakhir', 'tips', 'suka-suka',
+    'bunga', 'rekomendasi', 'peringatan masuk akun', 'kode otp', 'otp',
+    'verifikasi', 'login', 'kata sandi', 'hingga rp', 'sampai dengan',
+    'minimal ', 'maksimal ', 'yuk ', 'segera ', 'dapatkan ', 'raih ',
+    'nikmati ', 'buruan', 'kesempatan', 'paylater', 'limit', 'cicil',
+    'pinjaman', 'tagihan jatuh tempo', 'jatuh tempo', 'menunggu pembayaran',
+    'belum dibayar', 'gagal', 'dibatalkan', 'kadaluarsa', 'kedaluwarsa',
   ];
 
-  // Kata kunci uang masuk / Top Up
-  static final List<String> _incomeKeywords = [
-    'top up', 'topup', 'isi saldo', 'menerima', 'transfer masuk',
+  // Indikator bahwa transaksi benar-benar sudah selesai/terjadi
+  static final List<String> _completionIndicators = [
+    'berhasil', 'sukses', 'telah', 'selesai', 'disetujui',
+    'terkonfirmasi', 'terpotong', 'bertambah',
+  ];
+
+  // Kata kunci kuat uang masuk / Top Up (sudah pasti transaksi selesai)
+  static final List<String> _strongIncomeKeywords = [
     'bertambah', 'masuk ke saldo', 'diterima dari', 'kamu dapat transfer',
-    'saldo ditambahkan', 'berhasil diisi', 'diterima sebesar'
+    'saldo ditambahkan', 'berhasil diisi', 'diterima sebesar', 'transfer masuk',
+    'berhasil top up', 'top up berhasil', 'top up sukses', 'isi saldo berhasil',
+    'berhasil menerima', 'telah diterima',
   ];
 
-  // Kata kunci uang keluar / Pembayaran
-  static final List<String> _expenseKeywords = [
-    'pembayaran', 'bayar', 'kirim uang', 'transfer ke', 'keluar',
+  // Kata kunci umum uang masuk (wajib disertai indikator transaksi selesai)
+  static final List<String> _genericIncomeKeywords = [
+    'top up', 'topup', 'isi saldo', 'menerima',
+  ];
+
+  // Kata kunci kuat uang keluar / Pembayaran (sudah pasti transaksi selesai)
+  static final List<String> _strongExpenseKeywords = [
     'telah membayar', 'berhasil membayar', 'terpotong', 'kamu bayar',
-    'transaksi berhasil', 'berhasil kirim', 'pembelian'
+    'berhasil kirim', 'pembayaran berhasil', 'pembayaran sukses',
+    'transaksi berhasil', 'transaksi sukses', 'berhasil bayar',
+    'transfer berhasil', 'berhasil transfer',
+  ];
+
+  // Kata kunci umum uang keluar (wajib disertai indikator transaksi selesai)
+  static final List<String> _genericExpenseKeywords = [
+    'pembayaran', 'bayar', 'kirim uang', 'transfer ke', 'keluar', 'pembelian',
   ];
 
   /// Melakukan parsing notifikasi Android dan mencocokkannya dengan kartu dompet yang ada
   static ParsedTransaction parse(TransactionNotification notification, List<Wallet> availableWallets) {
     final fullText = '${notification.title} ${notification.text}'.toLowerCase();
 
-    // 1. Filter out promo dan pesan non-transaksi
+    // 1. Filter out promo, ajakan, OTP, dan pesan non-transaksi (tanpa pengecualian "berhasil")
     for (final kw in _ignoreKeywords) {
-      if (fullText.contains(kw) && !fullText.contains('berhasil')) {
+      if (fullText.contains(kw)) {
         return ParsedTransaction(
           status: NotificationParseStatus.ignored,
           rawTitle: notification.title,
@@ -82,7 +121,29 @@ class NotificationParser {
       );
     }
 
-    // 3. Cocokkan Dompet (Wallet)
+    // 3. Tentukan Arah Transaksi (Top Up vs Pengeluaran)
+    final hasCompletion = _completionIndicators.any((ind) => fullText.contains(ind));
+    String? transactionType;
+
+    if (_strongIncomeKeywords.any((kw) => fullText.contains(kw)) ||
+        (hasCompletion && _genericIncomeKeywords.any((kw) => fullText.contains(kw)))) {
+      transactionType = TransactionType.topUp;
+    } else if (_strongExpenseKeywords.any((kw) => fullText.contains(kw)) ||
+        (hasCompletion && _genericExpenseKeywords.any((kw) => fullText.contains(kw)))) {
+      transactionType = TransactionType.expense;
+    }
+
+    // Jika bukan transaksi pemasukan maupun pengeluaran yang jelas, abaikan!
+    if (transactionType == null) {
+      return ParsedTransaction(
+        status: NotificationParseStatus.ignored,
+        rawTitle: notification.title,
+        rawText: notification.text,
+        timestamp: notification.timestamp,
+      );
+    }
+
+    // 4. Cocokkan Dompet (Wallet)
     Wallet? matchedWallet;
     for (final w in availableWallets) {
       // Cocokkan berdasarkan package name Android
@@ -99,29 +160,11 @@ class NotificationParser {
       }
     }
 
-    // 4. Tentukan Arah Transaksi (Top Up vs Pengeluaran)
-    String? transactionType;
-    for (final kw in _incomeKeywords) {
-      if (fullText.contains(kw)) {
-        transactionType = TransactionType.topUp;
-        break;
-      }
-    }
-
-    if (transactionType == null) {
-      for (final kw in _expenseKeywords) {
-        if (fullText.contains(kw)) {
-          transactionType = TransactionType.expense;
-          break;
-        }
-      }
-    }
-
     // Buat keterangan ringkas
     final cleanNote = _generateCleanNote(notification.title, notification.text, transactionType);
 
     // 5. Klasifikasikan: Pasti (Parsed) atau Ambigu (Ambiguous)
-    if (matchedWallet != null && transactionType != null) {
+    if (matchedWallet != null) {
       return ParsedTransaction(
         status: NotificationParseStatus.parsed,
         walletId: matchedWallet.id,
@@ -134,12 +177,12 @@ class NotificationParser {
         timestamp: notification.timestamp,
       );
     } else {
-      // Nominal ditemukan namun dompet atau tipe tidak 100% pasti (F-12)
+      // Transaksi terdeteksi namun dompet tidak terdaftar / tidak pasti (F-12)
       return ParsedTransaction(
         status: NotificationParseStatus.ambiguous,
-        walletId: matchedWallet?.id,
-        walletName: matchedWallet?.name,
-        type: transactionType ?? TransactionType.expense,
+        walletId: null,
+        walletName: null,
+        type: transactionType,
         amount: amount,
         note: cleanNote,
         rawTitle: notification.title,

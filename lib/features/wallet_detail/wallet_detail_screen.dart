@@ -103,45 +103,58 @@ class WalletDetailScreen extends ConsumerWidget {
                         const SizedBox(height: 18),
 
                         // Tombol Aksi Cepat
-                        Row(
-                          children: [
-                            // Tombol Buka App (Paling Menonjol Emas)
-                            Expanded(
-                              flex: 3,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  HapticFeedback.lightImpact();
-                                  _handleOpenApp(context, wallet);
-                                },
-                                icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                                label: const Text('Buka App'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.accentGold,
-                                  foregroundColor: Colors.black,
-                                  elevation: 6,
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                        Builder(
+                          builder: (context) {
+                            final hasExternalApp =
+                                (wallet.androidPackage?.trim().isNotEmpty ?? false) ||
+                                    (wallet.deepLink?.trim().isNotEmpty ?? false);
+                            return Row(
+                              children: [
+                                if (hasExternalApp) ...[
+                                  // Tombol Buka App (Paling Menonjol Emas)
+                                  Expanded(
+                                    flex: 3,
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        HapticFeedback.lightImpact();
+                                        _handleOpenApp(context, wallet);
+                                      },
+                                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                                      label: const Text('Buka App'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.accentGold,
+                                        foregroundColor: Colors.black,
+                                        elevation: 6,
+                                        padding: const EdgeInsets.symmetric(vertical: 14),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                // Tombol Catat Transaksi
+                                Expanded(
+                                  flex: 3,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      HapticFeedback.lightImpact();
+                                      _openAddTransaction(context, wallet);
+                                    },
+                                    icon: const Icon(Icons.add_rounded, size: 18),
+                                    label: const Text('Transaksi'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: hasExternalApp
+                                          ? AppColors.surfaceElevated
+                                          : AppColors.accentGold,
+                                      foregroundColor:
+                                          hasExternalApp ? Colors.white : Colors.black,
+                                      side: hasExternalApp
+                                          ? BorderSide(color: Colors.white.withValues(alpha: 0.15))
+                                          : null,
+                                      elevation: hasExternalApp ? 2 : 6,
+                                      padding: const EdgeInsets.symmetric(vertical: 14),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            // Tombol Catat Transaksi
-                            Expanded(
-                              flex: 3,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  HapticFeedback.lightImpact();
-                                  _openAddTransaction(context, wallet);
-                                },
-                                icon: const Icon(Icons.add_rounded, size: 18),
-                                label: const Text('Transaksi'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.surfaceElevated,
-                                  foregroundColor: Colors.white,
-                                  side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                ),
-                              ),
-                            ),
                             const SizedBox(width: 8),
                             // Tombol Koreksi / Edit Saldo
                             IconButton.filledTonal(
@@ -158,8 +171,10 @@ class WalletDetailScreen extends ConsumerWidget {
                                 _openEditBalance(context, wallet);
                               },
                             ),
-                          ],
-                        ),
+                                ],
+                              );
+                            },
+                          ),
                       ],
                     ),
                   ),

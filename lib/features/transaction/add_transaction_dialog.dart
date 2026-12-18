@@ -22,6 +22,7 @@ class AddTransactionDialog extends ConsumerStatefulWidget {
 
 class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
   late String _selectedType;
+  late String _selectedCategory;
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
   DateTime _selectedDate = DateTime.now();
@@ -30,6 +31,9 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
   void initState() {
     super.initState();
     _selectedType = widget.initialType ?? TransactionType.expense;
+    _selectedCategory = _selectedType == TransactionType.expense
+        ? TransactionCategory.food
+        : TransactionCategory.salary;
   }
 
   @override
@@ -107,7 +111,12 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
               ],
               selected: {_selectedType},
               onSelectionChanged: (set) {
-                setState(() => _selectedType = set.first);
+                setState(() {
+                  _selectedType = set.first;
+                  _selectedCategory = _selectedType == TransactionType.expense
+                      ? TransactionCategory.food
+                      : TransactionCategory.salary;
+                });
               },
               style: SegmentedButton.styleFrom(
                 selectedBackgroundColor: activeColor.withValues(alpha: 0.2),
@@ -179,6 +188,25 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
                 hintText: 'Misal: Beli makan siang, bayar parkir...',
                 prefixIcon: Icon(Icons.notes_rounded),
               ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Pilihan Kategori
+            DropdownButtonFormField<String>(
+              value: _selectedCategory,
+              decoration: const InputDecoration(
+                labelText: 'Kategori',
+                prefixIcon: Icon(Icons.category_outlined),
+              ),
+              items: (isExpense
+                      ? TransactionCategory.expenseCategories
+                      : TransactionCategory.incomeCategories)
+                  .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                  .toList(),
+              onChanged: (val) {
+                if (val != null) setState(() => _selectedCategory = val);
+              },
             ),
 
             const SizedBox(height: 12),
@@ -272,6 +300,7 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
       type: _selectedType,
       amount: amount,
       note: note.isNotEmpty ? note : null,
+      category: _selectedCategory,
       timestamp: _selectedDate,
     );
 

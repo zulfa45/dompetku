@@ -19,6 +19,7 @@ class NotificationService : NotificationListenerService() {
         private const val PREFS_NAME = "dompetku_background_queue"
         private const val KEY_PENDING = "pending_notifications"
 
+        @Synchronized
         fun getPendingNotifications(context: Context): List<Map<String, Any>> {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val jsonString = prefs.getString(KEY_PENDING, "[]") ?: "[]"
@@ -39,6 +40,7 @@ class NotificationService : NotificationListenerService() {
             return list
         }
 
+        @Synchronized
         fun clearPendingNotifications(context: Context, ids: List<String>? = null) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             if (ids == null || ids.isEmpty()) {
@@ -59,6 +61,7 @@ class NotificationService : NotificationListenerService() {
             }
         }
 
+        @Synchronized
         fun saveToBackgroundQueue(context: Context, id: String, packageName: String, title: String, text: String, timestamp: Long) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val jsonString = prefs.getString(KEY_PENDING, "[]") ?: "[]"

@@ -110,6 +110,14 @@ class DefaultWalletTemplates {
       deepLink: 'shopeepay://',
       description: 'ShopeePay via aplikasi Shopee',
     ),
+    WalletTemplate(
+      name: 'Uang Cash',
+      colorHex: '#059669',
+      maskedLabel: 'TUNAI • IDR',
+      androidPackage: '',
+      deepLink: '',
+      description: 'Uang tunai di dompet fisik Anda',
+    ),
   ];
 }
 
@@ -137,4 +145,55 @@ class TransactionType {
 class TransactionSource {
   static const String manual = 'manual';
   static const String notification = 'notification';
+}
+
+/// Kategori transaksi untuk manajemen arus kas
+class TransactionCategory {
+  static const String food = 'Makanan & Minuman';
+  static const String transport = 'Transportasi';
+  static const String shopping = 'Belanja';
+  static const String bills = 'Tagihan & Utilitas';
+  static const String entertainment = 'Hiburan';
+  static const String transfer = 'Transfer';
+  static const String salary = 'Gaji & Pemasukan';
+  static const String savings = 'Tabungan';
+  static const String other = 'Lainnya';
+
+  static const List<String> expenseCategories = [
+    food,
+    transport,
+    shopping,
+    bills,
+    entertainment,
+    transfer,
+    savings,
+    other,
+  ];
+
+  static const List<String> incomeCategories = [
+    salary,
+    transfer,
+    savings,
+    other,
+  ];
+}
+
+/// Tipe alokasi untuk Rencana Bulanan
+class MonthlyPlanType {
+  static const String spend = 'spend';
+  static const String savingsInvest = 'savings_invest';
+  static const String obligation = 'obligation';
+
+  static String getLabel(String type) {
+    switch (type) {
+      case spend:
+        return 'Uang Bisa Dipakai (Spend)';
+      case savingsInvest:
+        return 'Tabungan & Investasi';
+      case obligation:
+        return 'Tanggungan & Kewajiban';
+      default:
+        return type;
+    }
+  }
 }
