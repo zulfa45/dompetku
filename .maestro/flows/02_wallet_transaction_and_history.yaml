@@ -1,0 +1,34 @@
+appId: com.dompetku.dompetku
+tags:
+  - wallet
+  - transaction
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# Pilih kartu DANA lalu buka halaman detail
+- tapOn: "DANA"
+- assertVisible: "Detail & Riwayat"
+- tapOn: "Detail & Riwayat"
+- assertVisible: "Riwayat Transaksi"
+
+# Catat transaksi Top Up Rp100.000
+- tapOn: "Transaksi"
+- assertVisible: "Catat Transaksi"
+- tapOn: "Top Up"
+- tapOn: "+Rp100.000"
+- tapOn: "Simpan Transaksi"
+- assertVisible: "Rp100.000"
+
+# Catat transaksi Pengeluaran Rp20.000
+- tapOn: "Transaksi"
+- tapOn: "Pengeluaran"
+- tapOn: "+Rp20.000"
+- tapOn: "Simpan Transaksi"
+- assertVisible: "Rp80.000"
+
+# Kembali ke layar utama dan buka Riwayat Gabungan
+- back
+- tapOn: "Riwayat Transaksi"
+- assertVisible: "Semua Riwayat Transaksi"
+- assertVisible: "+Rp100.000"
+- assertVisible: "-Rp20.000"

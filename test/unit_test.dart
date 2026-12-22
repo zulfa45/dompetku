@@ -29,6 +29,8 @@ void main() {
     test('Format dengan tanda positif / negatif (showSign = true)', () {
       expect(CurrencyFormatter.format(25000, showSign: true), '+Rp25.000');
       expect(CurrencyFormatter.format(-25000, showSign: true), '-Rp25.000');
+      expect(CurrencyFormatter.format(0, showSign: true), 'Rp0');
+      expect(CurrencyFormatter.format(-50000), '-Rp50.000');
     });
 
     test('Parse string berformat Rupiah menjadi integer', () {
@@ -36,6 +38,27 @@ void main() {
       expect(CurrencyFormatter.parse('Rp 500.000'), 500000);
       expect(CurrencyFormatter.parse('abc'), 0);
       expect(CurrencyFormatter.parse(''), 0);
+    });
+
+    test('Format input dinamis saat mengetik angka', () {
+      expect(CurrencyFormatter.formatInput('150000'), '150.000');
+      expect(CurrencyFormatter.formatInput('Rp 25.000'), '25.000');
+      expect(CurrencyFormatter.formatInput('0'), '');
+      expect(CurrencyFormatter.formatInput('abc'), '');
+    });
+  });
+
+  group('Constants Label Tests', () {
+    test('Label TransactionType dan MonthlyPlanType terpetakan dengan benar', () {
+      expect(TransactionType.getLabel(TransactionType.topUp), 'Top Up');
+      expect(TransactionType.getLabel(TransactionType.expense), 'Pengeluaran');
+      expect(TransactionType.getLabel(TransactionType.adjustment), 'Penyesuaian');
+      expect(TransactionType.getLabel('custom'), 'custom');
+
+      expect(MonthlyPlanType.getLabel(MonthlyPlanType.spend), 'Uang Bisa Dipakai (Spend)');
+      expect(MonthlyPlanType.getLabel(MonthlyPlanType.savingsInvest), 'Tabungan & Investasi');
+      expect(MonthlyPlanType.getLabel(MonthlyPlanType.obligation), 'Tanggungan & Kewajiban');
+      expect(MonthlyPlanType.getLabel('other_plan'), 'other_plan');
     });
   });
 
@@ -46,6 +69,15 @@ void main() {
       expect(hash.isNotEmpty, true);
       expect(CryptoUtils.verifyPin('1234', hash), true);
       expect(CryptoUtils.verifyPin('4321', hash), false);
+    });
+
+    test('Salt berbeda menghasilkan hash berbeda dan verifikasi dengan salt cocok', () {
+      const pin = '654321';
+      final hashA = CryptoUtils.hashPin(pin, salt: 'Salt_A');
+      final hashB = CryptoUtils.hashPin(pin, salt: 'Salt_B');
+      expect(hashA, isNot(equals(hashB)));
+      expect(CryptoUtils.verifyPin(pin, hashA, salt: 'Salt_A'), true);
+      expect(CryptoUtils.verifyPin(pin, hashA, salt: 'Salt_B'), false);
     });
   });
 
@@ -242,6 +274,153 @@ void main() {
       expect(plans.first.realizedAmount, 250000);
       expect(updatedDana?.balance, 2250000);
     });
+
+    test('seedDefaultWallets bersifat idempoten dan tidak menggandakan dompet', () async {
+      await db.seedDefaultWallets();
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      expect(wallets.length, 5);
+    });
+
+    test('Koreksi saldo langsung dengan selisih 0 tidak membuat transaksi baru dan selisih negatif mengurangi saldo', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final ovo = wallets.firstWhere((w) => w.name == 'OVO');
+
+      // Selisih 0 saat saldo masih 0 -> tidak ada transaksi
+      await txRepo.adjustBalance(walletId: ovo.id, targetBalance: 0);
+      var txList = await db.watchTransactionsForWallet(ovo.id).first;
+      expect(txList, isEmpty);
+
+      // Naikkan ke 100.000 lalu koreksi turun ke 40.000
+      await txRepo.adjustBalance(walletId: ovo.id, targetBalance: 100000);
+      await txRepo.adjustBalance(walletId: ovo.id, targetBalance: 40000, note: 'Selisih kasir');
+
+      final updatedOvo = await walletRepo.getWalletById(ovo.id);
+      expect(updatedOvo?.balance, 40000);
+
+      txList = await db.watchTransactionsForWallet(ovo.id).first;
+      expect(txList.length, 2);
+      expect(txList.any((tx) => tx.amount == -60000 && tx.note == 'Selisih kasir'), true);
+    });
+
+    test('Validasi error pada transaksi, setor, dan tarik tabungan', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final cash = wallets.firstWhere((w) => w.name == 'Uang Cash');
+
+      await expectLater(
+        () => txRepo.recordTransaction(
+          walletId: 'unknown-wallet',
+          type: TransactionType.topUp,
+          amount: 10000,
+        ),
+        throwsException,
+      );
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await db.insertSavingsGoal(
+        SavingsGoalsCompanion.insert(
+          id: 'goal-err',
+          name: 'Laptop',
+          targetAmount: 1000000,
+          currentAmount: const Value(30000),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await expectLater(
+        () => db.allocateToSavings(goalId: 'goal-err', walletId: cash.id, amount: 0),
+        throwsException,
+      );
+      await expectLater(
+        () => db.allocateToSavings(goalId: 'missing-goal', walletId: cash.id, amount: 10000),
+        throwsException,
+      );
+      await expectLater(
+        () => db.withdrawFromSavings(goalId: 'goal-err', walletId: cash.id, amount: 50000),
+        throwsException,
+      );
+      await expectLater(
+        () => db.withdrawFromSavings(goalId: 'goal-err', walletId: cash.id, amount: 0),
+        throwsException,
+      );
+
+      await db.deleteSavingsGoal('goal-err');
+      expect(await db.getAllSavingsGoals(), isEmpty);
+    });
+
+    test('Rencana Bulanan: realisasi tanpa potong dompet, pemetaan kategori, reset, dan hapus', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final dana = wallets.firstWhere((w) => w.name == 'DANA');
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      await db.insertMonthlyPlan(
+        MonthlyPlansCompanion.insert(
+          id: 'plan-invest',
+          title: 'Reksadana',
+          allocationType: MonthlyPlanType.savingsInvest,
+          plannedAmount: 500000,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      // Realisasi tanpa walletId -> saldo dompet tetap 0, tanpa transaksi
+      await db.addMonthlyPlanRealization(planId: 'plan-invest', amount: 100000);
+      var plans = await db.getAllMonthlyPlans();
+      expect(plans.first.realizedAmount, 100000);
+      expect((await db.watchTransactionsForWallet(dana.id).first), isEmpty);
+
+      // Realisasi dengan walletId -> memetakan kategori Tabungan
+      await db.addMonthlyPlanRealization(
+        planId: 'plan-invest',
+        amount: 150000,
+        walletId: dana.id,
+      );
+      final txs = await db.watchTransactionsForWallet(dana.id).first;
+      expect(txs.length, 1);
+      expect(txs.first.category, TransactionCategory.savings);
+      expect((await walletRepo.getWalletById(dana.id))?.balance, -150000);
+
+      // Reset realisasi menjadi 0 lalu hapus
+      await db.resetMonthlyPlanRealizations();
+      plans = await db.getAllMonthlyPlans();
+      expect(plans.first.realizedAmount, 0);
+
+      await db.deleteMonthlyPlan('plan-invest');
+      expect(await db.getAllMonthlyPlans(), isEmpty);
+    });
+
+    test('WalletRepository.updateSortOrders dan updateWallet memperbarui urutan & data kartu', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final reversedIds = wallets.reversed.map((w) => w.id).toList();
+
+      await walletRepo.updateSortOrders(reversedIds);
+      final reordered = await walletRepo.getAllWallets();
+      expect(reordered.map((w) => w.id).toList(), reversedIds);
+
+      final target = reordered.first;
+      final ok = await walletRepo.updateWallet(
+        WalletsCompanion(
+          id: Value(target.id),
+          name: const Value('Dompet Kustom'),
+          colorHex: Value(target.colorHex),
+          maskedLabel: Value(target.maskedLabel),
+          androidPackage: Value(target.androidPackage),
+          deepLink: Value(target.deepLink),
+          balance: Value(target.balance),
+          sortOrder: Value(target.sortOrder),
+          createdAt: Value(target.createdAt),
+          updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+        ),
+      );
+      expect(ok, true);
+      expect((await walletRepo.getWalletById(target.id))?.name, 'Dompet Kustom');
+    });
   });
 
   group('NotificationParser Tests (Fase 2)', () {
@@ -399,6 +578,59 @@ void main() {
 
       expect(original == approvedCopy, true);
       expect(original.hashCode == approvedCopy.hashCode, true);
+    });
+
+    test('Mencocokkan dompet berdasarkan nama dompet pada teks jika packageName berbeda', () {
+      final notif = TransactionNotification(
+        packageName: 'com.bank.bca',
+        title: 'Transfer berhasil',
+        text: 'Transfer berhasil ke DANA Rp120.000',
+        timestamp: DateTime.now(),
+      );
+
+      final result = NotificationParser.parse(notif, sampleWallets);
+      expect(result.status, NotificationParseStatus.parsed);
+      expect(result.walletId, 'w-dana');
+      expect(result.type, TransactionType.expense);
+      expect(result.amount, 120000);
+    });
+
+    test('Ekstraksi nominal dengan akhiran kata rupiah', () {
+      final notif = TransactionNotification(
+        packageName: 'id.dana',
+        title: 'Top Up Berhasil',
+        text: 'Saldo bertambah 75.000 rupiah',
+        timestamp: DateTime.now(),
+      );
+
+      final result = NotificationParser.parse(notif, sampleWallets);
+      expect(result.status, NotificationParseStatus.parsed);
+      expect(result.amount, 75000);
+      expect(result.type, TransactionType.topUp);
+    });
+
+    test('Kata kunci generik tanpa indikator selesai dan notifikasi tanpa nominal diabaikan', () {
+      final noCompletion = NotificationParser.parse(
+        TransactionNotification(
+          packageName: 'id.dana',
+          title: 'Top up DANA',
+          text: 'Isi saldo DANA Rp50.000',
+          timestamp: DateTime.now(),
+        ),
+        sampleWallets,
+      );
+      final noAmount = NotificationParser.parse(
+        TransactionNotification(
+          packageName: 'id.dana',
+          title: 'Top Up Berhasil',
+          text: 'Saldo DANA Anda sudah diperbarui',
+          timestamp: DateTime.now(),
+        ),
+        sampleWallets,
+      );
+
+      expect(noCompletion.status, NotificationParseStatus.ignored);
+      expect(noAmount.status, NotificationParseStatus.ignored);
     });
   });
 

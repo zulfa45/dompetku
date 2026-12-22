@@ -1,0 +1,5 @@
+# Konfigurasi Workspace Maestro untuk DompetKu (Flutter Android)
+flows:
+  - flows/*.yaml
+executionOrder:
+  continueOnFailure: true

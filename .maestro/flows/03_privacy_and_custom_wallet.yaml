@@ -1,0 +1,37 @@
+appId: com.dompetku.dompetku
+tags:
+  - privacy
+  - wallet
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# Uji toggle Mode Privasi Saldo
+- assertVisible: "Terlihat"
+- tapOn: "Terlihat"
+- assertVisible: "Sembunyi"
+- assertVisible: "••••••••"
+- tapOn: "Sembunyi"
+- assertVisible: "Terlihat"
+
+# Tambah Kartu Kustom
+- tapOn: "Tambah Kartu"
+- assertVisible: "Tambah Kartu Dompet"
+- scrollUntilVisible:
+    element: "Kustom"
+    direction: RIGHT
+- tapOn: "Kustom"
+- tapOn: "Nama Dompet / E-Wallet"
+- inputText: "Bank Jago"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Tambahkan Kartu"
+    direction: DOWN
+- tapOn: "Tambahkan Kartu"
+
+- extendedWaitUntil:
+    visible: "TOTAL VAULT BALANCE"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "BANK JAGO"
+    direction: DOWN
+- assertVisible: "BANK JAGO"

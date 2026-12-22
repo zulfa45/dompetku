@@ -1,0 +1,23 @@
+appId: com.dompetku.dompetku
+tags:
+  - settings
+  - notification
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# Buka Pengaturan dan uji Simulasi Notifikasi Masuk
+- tapOn: "Pengaturan"
+- assertVisible: "Pengaturan"
+- scrollUntilVisible:
+    element: "Uji Coba Simulasi Notifikasi"
+    direction: DOWN
+- tapOn: "Uji Coba Simulasi Notifikasi"
+- assertVisible: "Uji Simulasi Notifikasi"
+- tapOn: "Uji Top Up (+Rp50rb)"
+
+# Kembali ke tab Dompet dan pastikan saldo bertambah Rp50.000
+- back
+- extendedWaitUntil:
+    visible: "TOTAL VAULT BALANCE"
+    timeout: 8000
+- assertVisible: "Rp50.000"
