@@ -69,6 +69,34 @@ class ParsedChatTransaction {
   });
 }
 
+/// Hasil parsing perintah transfer antar dompet dari chat (100% offline)
+class ParsedChatTransfer {
+  final int amount;
+  final Wallet fromWallet;
+  final Wallet toWallet;
+  final String note;
+
+  const ParsedChatTransfer({
+    required this.amount,
+    required this.fromWallet,
+    required this.toWallet,
+    required this.note,
+  });
+}
+
+/// Item rencana bulanan yang dihasilkan oleh AI Agent untuk langsung disimpan ke Manajemen Keuangan
+class ParsedChatPlanItem {
+  final String allocationType; // spend, savings_invest, obligation
+  final String title;
+  final int plannedAmount;
+
+  const ParsedChatPlanItem({
+    required this.allocationType,
+    required this.title,
+    required this.plannedAmount,
+  });
+}
+
 /// AI Agent Hybrid: menggunakan Gemini API (jika API Key tersedia & online)
 /// dengan fallback otomatis ke mesin analisis rule-based 100% offline.
 class AiAgentService {
@@ -79,6 +107,152 @@ class AiAgentService {
   Future<bool> hasApiKey() async {
     final key = await _settingsRepo.getGeminiApiKey();
     return key != null && key.trim().isNotEmpty;
+  }
+
+  /// Mem-parsing perintah transfer antar dompet dari chat (misal: "transfer 100rb dari DANA ke Uang Cash")
+  ParsedChatTransfer? parseOfflineChatTransfer(
+    String message,
+    List<Wallet> wallets,
+  ) {
+    if (wallets.length < 2) return null;
+    final lower = message.toLowerCase().trim();
+    if (!lower.contains('transfer') && !lower.contains('pindah') && !lower.contains('tarik tunai')) {
+      return null;
+    }
+
+    final amount = _extractChatAmount(lower);
+    if (amount <= 0) return null;
+
+    // Cari posisi kemunculan setiap dompet di pesan; urutan pertama = asal, kedua = tujuan
+    final found = <({int index, Wallet wallet})>[];
+    for (final w in wallets) {
+      final wLower = w.name.toLowerCase();
+      int idx = lower.indexOf(wLower);
+      if (idx == -1 && wLower == 'uang cash') {
+        idx = lower.indexOf('cash');
+        if (idx == -1) idx = lower.indexOf('tunai');
+      }
+      if (idx == -1 && wLower == 'shopeepay') {
+        idx = lower.indexOf('shopee');
+      }
+      if (idx != -1) {
+        found.add((index: idx, wallet: w));
+      }
+    }
+
+    if (found.length < 2) return null;
+    found.sort((a, b) => a.index.compareTo(b.index));
+    if (found[0].wallet.id == found[1].wallet.id) return null;
+
+    return ParsedChatTransfer(
+      amount: amount,
+      fromWallet: found[0].wallet,
+      toWallet: found[1].wallet,
+      note: message.trim(),
+    );
+  }
+
+  /// Mem-parsing perintah pembuatan rencana bulanan dari chat (100% offline)
+  /// Mendukung input nominal per pos maupun pembagian otomatis 50/30/20 dari total gaji/dana
+  List<ParsedChatPlanItem>? parseOfflineMonthlyPlans(
+    String message, {
+    int fallbackBudget = 0,
+  }) {
+    final lower = message.toLowerCase().trim();
+    const triggers = [
+      'rencana bulanan',
+      'atur rencana',
+      'buatkan rencana',
+      'buat rencana',
+      'bagi uang',
+      'alokasi bulanan',
+      'alokasikan',
+      'budget bulanan',
+      '50/30/20',
+    ];
+    if (!triggers.any((t) => lower.contains(t))) return null;
+
+    // Cek apakah pengguna menyebut nominal spesifik per kategori (spend / tabung / tanggungan)
+    final spendSpecific = _extractAmountNearKeyword(
+      lower,
+      ['spend', 'dipakai', 'pakai', 'jajan', 'harian', 'kebutuhan'],
+    );
+    final saveSpecific = _extractAmountNearKeyword(
+      lower,
+      ['tabung', 'tabungan', 'invest', 'investasi'],
+    );
+    final obligationSpecific = _extractAmountNearKeyword(
+      lower,
+      ['tanggungan', 'cicilan', 'tagihan', 'kewajiban', 'kos', 'listrik'],
+    );
+
+    final customItems = <ParsedChatPlanItem>[];
+    if (spendSpecific > 0) {
+      customItems.add(ParsedChatPlanItem(
+        allocationType: MonthlyPlanType.spend,
+        title: 'Uang Bisa Dipakai (Spend)',
+        plannedAmount: spendSpecific,
+      ));
+    }
+    if (saveSpecific > 0) {
+      customItems.add(ParsedChatPlanItem(
+        allocationType: MonthlyPlanType.savingsInvest,
+        title: 'Tabungan & Investasi',
+        plannedAmount: saveSpecific,
+      ));
+    }
+    if (obligationSpecific > 0) {
+      customItems.add(ParsedChatPlanItem(
+        allocationType: MonthlyPlanType.obligation,
+        title: 'Tanggungan & Kewajiban',
+        plannedAmount: obligationSpecific,
+      ));
+    }
+
+    if (customItems.length >= 2) {
+      return customItems;
+    }
+
+    // Jika tidak menyebut per pos, gunakan total dana dari pesan atau fallback pemasukan/saldo
+    int total = _extractChatAmount(lower);
+    if (total <= 0) total = fallbackBudget;
+    if (total <= 0) return null;
+
+    final spend = (total * 0.5).round();
+    final obligation = (total * 0.3).round();
+    final save = total - spend - obligation;
+
+    return [
+      ParsedChatPlanItem(
+        allocationType: MonthlyPlanType.spend,
+        title: 'Uang Bisa Dipakai (50%)',
+        plannedAmount: spend,
+      ),
+      ParsedChatPlanItem(
+        allocationType: MonthlyPlanType.obligation,
+        title: 'Tanggungan & Tagihan (30%)',
+        plannedAmount: obligation,
+      ),
+      ParsedChatPlanItem(
+        allocationType: MonthlyPlanType.savingsInvest,
+        title: 'Tabungan & Investasi (20%)',
+        plannedAmount: save,
+      ),
+    ];
+  }
+
+  int _extractAmountNearKeyword(String lower, List<String> keywords) {
+    for (final kw in keywords) {
+      final regex = RegExp(
+        '$kw[^0-9]{0,16}(\\d+(?:[\\.,]\\d+)?\\s*(?:jt|juta|rb|ribu|k)|(?:rp\\.?\\s*)?(?:\\d{1,3}(?:\\.\\d{3})+|\\d{3,}))',
+      );
+      final match = regex.firstMatch(lower);
+      if (match != null && match.groupCount >= 1) {
+        final parsed = _extractChatAmount(match.group(1)!);
+        if (parsed > 0) return parsed;
+      }
+    }
+    return 0;
   }
 
   /// Mem-parsing pesan chat menjadi transaksi masuk/keluar secara 100% offline (tanpa API Key)
@@ -345,7 +519,17 @@ Jika pengguna SECARA EKSPLISIT meminta mencatat transaksi baru (pemasukan/pengel
 - wallet_name: pilih dari [$walletNames]
 - category: pilih dari [Makanan & Minuman, Transportasi, Belanja, Tagihan & Utilitas, Hiburan, Transfer, Gaji & Pemasukan, Tabungan, Lainnya]
 - note: catatan singkat
-Jika pengguna hanya bertanya, berdiskusi, atau meminta saran pembagian uang, JANGAN sertakan [[RECORD:...]].
+
+Jika pengguna SECARA EKSPLISIT meminta transfer / memindahkan saldo antar dompet, tambahkan tepat 1 baris di paling akhir:
+[[TRANSFER:amount|from_wallet|to_wallet|note]]
+
+Jika pengguna meminta membuatkan atau mengatur RENCANA BULANAN (pembagian uang untuk spend/dipakai, tabungan/investasi, dan tanggungan), langsung buatkan di aplikasi dengan menambahkan baris berikut di paling akhir jawaban (boleh 1-3 baris):
+[[PLAN:allocation_type|title|planned_amount]]
+- allocation_type: "spend" (uang bisa dipakai), "savings_invest" (tabungan/investasi), atau "obligation" (tanggungan/kewajiban)
+- title: nama pos singkat (misal: Uang Bisa Dipakai, Tabungan & Investasi, Tanggungan Bulanan)
+- planned_amount: angka bulat dalam Rupiah (contoh: 1500000)
+
+Jika pengguna hanya bertanya, berdiskusi biasa, atau meminta analisis tanpa membuat rencana/transaksi baru, JANGAN sertakan [[RECORD:...]], [[TRANSFER:...]], atau [[PLAN:...]].
 
 Data Keuangan Pengguna Saat Ini:
 $summary

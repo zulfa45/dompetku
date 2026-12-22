@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 /// Konstanta warna dan palet mewah (exclusive) aplikasi DompetKu
 class AppColors {
-  // Latar belakang kulit dompet fisik mewah (Midnight Navy & Dark Sapphire Leather)
-  static const Color midnightDark = Color(0xFF070B14);
-  static const Color midnightMedium = Color(0xFF0F172A);
-  static const Color midnightLight = Color(0xFF1E293B);
-  static const Color midnightStitch = Color(0xFF334155);
+  // Latar belakang dompet modern (Obsidian Emerald & Deep Forest Glass)
+  static const Color midnightDark = Color(0xFF050D0B);
+  static const Color midnightMedium = Color(0xFF091915);
+  static const Color midnightLight = Color(0xFF102A23);
+  static const Color midnightStitch = Color(0xFF1E463B);
 
   // Kulit klasik cokelat tua
   static const Color leatherDark = Color(0xFF1F1412);
@@ -14,18 +14,19 @@ class AppColors {
   static const Color leatherLight = Color(0xFF3E2723);
   static const Color leatherStitch = Color(0xFF5D4037);
 
-  // Surface & background eksklusif
-  static const Color background = Color(0xFF080C16);
-  static const Color surface = Color(0xFF101726);
-  static const Color surfaceVariant = Color(0xFF182238);
-  static const Color surfaceElevated = Color(0xFF1F2B45);
-  static const Color outline = Color(0xFF2A3854);
+  // Surface & background eksklusif (Emerald Dark Glassmorphism)
+  static const Color background = Color(0xFF050D0B);
+  static const Color surface = Color(0xFF0A1B16);
+  static const Color surfaceVariant = Color(0xFF112922);
+  static const Color surfaceElevated = Color(0xFF132F27);
+  static const Color outline = Color(0xFF214A3E);
 
-  // Aksen Emas Mewah (Champagne & Imperial Gold)
-  static const Color accentGold = Color(0xFFD4AF37);
-  static const Color lightGold = Color(0xFFF6E7B0);
-  static const Color darkGold = Color(0xFF997A15);
-  static const Color goldGlow = Color(0x33D4AF37);
+  // Aksen Utama (Emerald Mint Glow & Champagne Gold)
+  static const Color accentEmerald = Color(0xFF2EE59D);
+  static const Color accentGold = Color(0xFF2EE59D);
+  static const Color lightGold = Color(0xFFA7F3D0);
+  static const Color darkGold = Color(0xFF059669);
+  static const Color goldGlow = Color(0x332EE59D);
   static const Color chipGold = Color(0xFFE5C158);
   static const Color chipSilver = Color(0xFFE2E8F0);
 

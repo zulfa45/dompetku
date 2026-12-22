@@ -16,58 +16,57 @@ class LeatherBackground extends StatelessWidget {
           colors: [
             AppColors.midnightDark,
             AppColors.midnightMedium,
-            Color(0xFF131D33), // Deep Sapphire Leather
+            Color(0xFF071A15),
           ],
           stops: [0.0, 0.45, 1.0],
         ),
       ),
       child: Stack(
         children: [
-          // Ambient Golden Glow halus di bagian atas belakang
+          // Ambient Emerald Glow di bagian atas
           Positioned(
-            top: -100,
-            left: 0,
-            right: 0,
-            height: 300,
+            top: -110,
+            left: -40,
+            right: -40,
+            height: 320,
             child: Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.accentGold.withValues(alpha: 0.08),
-                    const Color(0xFF1E3A8A).withValues(alpha: 0.15),
+                    AppColors.accentEmerald.withValues(alpha: 0.14),
+                    const Color(0xFF065F46).withValues(alpha: 0.16),
                     Colors.transparent,
                   ],
-                  stops: const [0.0, 0.45, 1.0],
+                  stops: const [0.0, 0.5, 1.0],
                 ),
               ),
             ),
           ),
 
-          // Garis lengkung emas halus di background (Golden Ambient Arc)
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _SubtleBackgroundArcPainter(),
+          // Ambient Emerald Glow halus di bagian bawah
+          Positioned(
+            bottom: -120,
+            left: -60,
+            right: -60,
+            height: 280,
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.accentEmerald.withValues(alpha: 0.09),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
             ),
           ),
 
-          // Jahitan dompet mewah di sisi kiri dan kanan
-          Positioned(
-            left: 14,
-            top: 0,
-            bottom: 0,
+          // Grid halus modern di latar belakang
+          Positioned.fill(
             child: CustomPaint(
-              size: const Size(2, double.infinity),
-              painter: _LuxuryStitchPainter(),
-            ),
-          ),
-          Positioned(
-            right: 14,
-            top: 0,
-            bottom: 0,
-            child: CustomPaint(
-              size: const Size(2, double.infinity),
-              painter: _LuxuryStitchPainter(),
+              painter: _SubtleGridPainter(),
             ),
           ),
 
@@ -79,40 +78,20 @@ class LeatherBackground extends StatelessWidget {
   }
 }
 
-class _LuxuryStitchPainter extends CustomPainter {
+class _SubtleGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.accentGold.withValues(alpha: 0.22)
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
+      ..color = AppColors.accentEmerald.withValues(alpha: 0.035)
+      ..strokeWidth = 0.8;
 
-    double y = 12;
-    while (y < size.height) {
-      canvas.drawLine(Offset(0, y), Offset(0, y + 6), paint);
-      y += 14;
+    const spacing = 32.0;
+    for (double x = 0; x < size.width; x += spacing) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _SubtleBackgroundArcPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height * 0.38),
-      width: size.width * 1.5,
-      height: size.height * 0.35,
-    );
-
-    final paint = Paint()
-      ..color = AppColors.accentGold.withValues(alpha: 0.06)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-
-    canvas.drawArc(rect, 0.2, 2.8, false, paint);
+    for (double y = 0; y < size.height; y += spacing) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
   }
 
   @override

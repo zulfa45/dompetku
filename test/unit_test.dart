@@ -242,6 +242,58 @@ void main() {
       expect(plans.first.realizedAmount, 250000);
       expect(updatedDana?.balance, 2250000);
     });
+
+    test('Transfer antar dompet memindahkan saldo & menghitung biaya admin secara atomic', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final dana = wallets.firstWhere((w) => w.name == 'DANA');
+      final cash = wallets.firstWhere((w) => w.name == 'Uang Cash');
+
+      await txRepo.recordTransaction(
+        walletId: dana.id,
+        type: TransactionType.topUp,
+        amount: 500000,
+      );
+
+      await txRepo.transferBetweenWallets(
+        fromWalletId: dana.id,
+        toWalletId: cash.id,
+        amount: 200000,
+        adminFee: 2500,
+      );
+
+      final updatedDana = await walletRepo.getWalletById(dana.id);
+      final updatedCash = await walletRepo.getWalletById(cash.id);
+      expect(updatedDana?.balance, 297500);
+      expect(updatedCash?.balance, 200000);
+    });
+
+    test('deleteTransactionAndRevertBalance menghapus mutasi dan mengembalikan saldo dompet', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final ovo = wallets.firstWhere((w) => w.name == 'OVO');
+
+      await txRepo.recordTransaction(
+        walletId: ovo.id,
+        type: TransactionType.topUp,
+        amount: 100000,
+      );
+      await txRepo.recordTransaction(
+        walletId: ovo.id,
+        type: TransactionType.expense,
+        amount: 40000,
+      );
+
+      var txList = await db.watchTransactionsForWallet(ovo.id).first;
+      final expenseTx = txList.firstWhere((t) => t.type == TransactionType.expense);
+
+      await txRepo.deleteTransaction(expenseTx.id);
+
+      final updatedOvo = await walletRepo.getWalletById(ovo.id);
+      expect(updatedOvo?.balance, 100000);
+      txList = await db.watchTransactionsForWallet(ovo.id).first;
+      expect(txList.length, 1);
+    });
   });
 
   group('NotificationParser Tests (Fase 2)', () {
@@ -484,6 +536,28 @@ void main() {
 
       final question = ai.parseOfflineChatTransaction('Kategori apa yang paling boros?', wallets);
       expect(question, isNull);
+
+      final transfer = ai.parseOfflineChatTransfer('Transfer 100rb dari DANA ke Uang Cash', wallets);
+      expect(transfer, isNotNull);
+      expect(transfer!.amount, 100000);
+      expect(transfer.fromWallet.id, 'w-dana');
+      expect(transfer.toWallet.id, 'w-cash');
+
+      final autoPlans = ai.parseOfflineMonthlyPlans('Buatkan rencana bulanan dari gaji 4jt');
+      expect(autoPlans, isNotNull);
+      expect(autoPlans!.length, 3);
+      expect(autoPlans.firstWhere((p) => p.allocationType == MonthlyPlanType.spend).plannedAmount, 2000000);
+      expect(autoPlans.firstWhere((p) => p.allocationType == MonthlyPlanType.obligation).plannedAmount, 1200000);
+      expect(autoPlans.firstWhere((p) => p.allocationType == MonthlyPlanType.savingsInvest).plannedAmount, 800000);
+
+      final customPlans = ai.parseOfflineMonthlyPlans(
+        'Atur rencana bulanan: spend 1.5jt, tabungan 1jt, tanggungan 500rb',
+      );
+      expect(customPlans, isNotNull);
+      expect(customPlans!.length, 3);
+      expect(customPlans.firstWhere((p) => p.allocationType == MonthlyPlanType.spend).plannedAmount, 1500000);
+      expect(customPlans.firstWhere((p) => p.allocationType == MonthlyPlanType.savingsInvest).plannedAmount, 1000000);
+      expect(customPlans.firstWhere((p) => p.allocationType == MonthlyPlanType.obligation).plannedAmount, 500000);
     });
   });
 }

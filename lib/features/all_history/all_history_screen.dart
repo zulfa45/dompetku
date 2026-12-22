@@ -8,6 +8,8 @@ import '../../data/db/app_database.dart';
 import '../../data/providers.dart';
 import '../wallet/widgets/leather_background.dart';
 
+enum _DateRangeFilter { all, today, last7Days, thisMonth }
+
 class AllHistoryScreen extends ConsumerStatefulWidget {
   const AllHistoryScreen({super.key});
 
@@ -16,8 +18,75 @@ class AllHistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
   String? _selectedWalletId;
-  String? _selectedType; // null = semua, top_up, expense, adjustment
+  String? _selectedType;
+  _DateRangeFilter _dateFilter = _DateRangeFilter.all;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Transaction> _applyFilters(
+    List<Transaction> allTransactions,
+    Map<String, Wallet> walletMap,
+  ) {
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final last7Start = now.subtract(const Duration(days: 7)).millisecondsSinceEpoch;
+    final monthStart = DateTime(now.year, now.month, 1).millisecondsSinceEpoch;
+    final query = _searchQuery.trim().toLowerCase();
+
+    return allTransactions.where((tx) {
+      if (_selectedWalletId != null && tx.walletId != _selectedWalletId) return false;
+      if (_selectedType != null && tx.type != _selectedType) return false;
+
+      if (_dateFilter == _DateRangeFilter.today && tx.createdAt < todayStart) return false;
+      if (_dateFilter == _DateRangeFilter.last7Days && tx.createdAt < last7Start) return false;
+      if (_dateFilter == _DateRangeFilter.thisMonth && tx.createdAt < monthStart) return false;
+
+      if (query.isNotEmpty) {
+        final walletName = walletMap[tx.walletId]?.name.toLowerCase() ?? '';
+        final note = (tx.note ?? '').toLowerCase();
+        final category = tx.category.toLowerCase();
+        if (!walletName.contains(query) && !note.contains(query) && !category.contains(query)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  Future<void> _exportCsvToClipboard(
+    BuildContext context,
+    List<Transaction> filtered,
+    Map<String, Wallet> walletMap,
+  ) async {
+    final buffer = StringBuffer();
+    buffer.writeln('Tanggal,Dompet,Tipe,Kategori,Nominal,Sumber,Catatan');
+    for (final tx in filtered) {
+      final dt = DateFormat('yyyy-MM-dd HH:mm').format(
+        DateTime.fromMillisecondsSinceEpoch(tx.createdAt),
+      );
+      final walletName = walletMap[tx.walletId]?.name ?? 'Dompet';
+      final noteSafe = (tx.note ?? '').replaceAll('"', '""');
+      buffer.writeln(
+        '"$dt","$walletName","${TransactionType.getLabel(tx.type)}","${tx.category}",${tx.amount},"${tx.source}","$noteSafe"',
+      );
+    }
+
+    await Clipboard.setData(ClipboardData(text: buffer.toString()));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${filtered.length} transaksi disalin ke Clipboard (format CSV).'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,44 +94,80 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
     final walletsAsync = ref.watch(walletsStreamProvider);
     final isHidden = ref.watch(hideBalanceProvider);
 
+    final walletMap = <String, Wallet>{};
+    walletsAsync.whenData((wallets) {
+      for (final w in wallets) {
+        walletMap[w.id] = w;
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Semua Riwayat Transaksi'),
+        title: const Text('Riwayat & Audit Mutasi'),
         actions: [
+          transactionsAsync.maybeWhen(
+            data: (allTx) {
+              final filtered = _applyFilters(allTx, walletMap);
+              return IconButton(
+                tooltip: 'Salin Laporan CSV',
+                icon: const Icon(Icons.download_rounded, color: AppColors.lightGold),
+                onPressed: filtered.isEmpty
+                    ? null
+                    : () => _exportCsvToClipboard(context, filtered, walletMap),
+              );
+            },
+            orElse: () => const SizedBox.shrink(),
+          ),
           IconButton(
             tooltip: isHidden ? 'Tampilkan Angka' : 'Sembunyikan Angka',
             icon: Icon(
               isHidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
               color: AppColors.lightGold,
             ),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.06),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
             onPressed: () {
               HapticFeedback.lightImpact();
               ref.read(hideBalanceProvider.notifier).toggle();
             },
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
         ],
       ),
       body: LeatherBackground(
         child: SafeArea(
           child: Column(
             children: [
-              // Filter Bar Eksklusif
+              // Filter & Search Bar
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated.withValues(alpha: 0.7),
+                  color: AppColors.surfaceElevated.withValues(alpha: 0.72),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    TextField(
+                      controller: _searchController,
+                      onChanged: (val) => setState(() => _searchQuery = val),
+                      decoration: InputDecoration(
+                        hintText: 'Cari catatan, kategori, atau dompet...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
                     // Filter Dompet
                     walletsAsync.maybeWhen(
                       data: (wallets) {
@@ -76,7 +181,7 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
                                 child: FilterChip(
                                   label: const Text('Semua Dompet'),
                                   selected: _selectedWalletId == null,
-                                  selectedColor: AppColors.accentGold.withValues(alpha: 0.25),
+                                  selectedColor: AppColors.accentEmerald.withValues(alpha: 0.25),
                                   checkmarkColor: AppColors.lightGold,
                                   onSelected: (_) => setState(() => _selectedWalletId = null),
                                 ),
@@ -87,7 +192,7 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
                                   child: FilterChip(
                                     label: Text(w.name),
                                     selected: _selectedWalletId == w.id,
-                                    selectedColor: AppColors.accentGold.withValues(alpha: 0.25),
+                                    selectedColor: AppColors.accentEmerald.withValues(alpha: 0.25),
                                     checkmarkColor: AppColors.lightGold,
                                     onSelected: (sel) => setState(() => _selectedWalletId = sel ? w.id : null),
                                   ),
@@ -102,48 +207,20 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
 
                     const SizedBox(height: 8),
 
-                    // Filter Tipe Transaksi
+                    // Filter Tipe & Rentang Tanggal
                     SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: const Text('Semua'),
-                              selected: _selectedType == null,
-                              selectedColor: Colors.white24,
-                              onSelected: (_) => setState(() => _selectedType = null),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: const Text('Pengeluaran'),
-                              selected: _selectedType == TransactionType.expense,
-                              selectedColor: AppColors.expense.withValues(alpha: 0.25),
-                              onSelected: (sel) => setState(() => _selectedType = sel ? TransactionType.expense : null),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: const Text('Top Up'),
-                              selected: _selectedType == TransactionType.topUp,
-                              selectedColor: AppColors.income.withValues(alpha: 0.25),
-                              onSelected: (sel) => setState(() => _selectedType = sel ? TransactionType.topUp : null),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: const Text('Penyesuaian'),
-                              selected: _selectedType == TransactionType.adjustment,
-                              selectedColor: AppColors.adjustment.withValues(alpha: 0.25),
-                              onSelected: (sel) => setState(() => _selectedType = sel ? TransactionType.adjustment : null),
-                            ),
-                          ),
+                          _buildTypeChip('Semua', null, Colors.white24),
+                          _buildTypeChip('Pengeluaran', TransactionType.expense, AppColors.expense.withValues(alpha: 0.25)),
+                          _buildTypeChip('Top Up', TransactionType.topUp, AppColors.income.withValues(alpha: 0.25)),
+                          _buildTypeChip('Penyesuaian', TransactionType.adjustment, AppColors.adjustment.withValues(alpha: 0.25)),
+                          const SizedBox(width: 8),
+                          _buildDateChip('Hari Ini', _DateRangeFilter.today),
+                          _buildDateChip('7 Hari', _DateRangeFilter.last7Days),
+                          _buildDateChip('Bulan Ini', _DateRangeFilter.thisMonth),
                         ],
                       ),
                     ),
@@ -151,21 +228,13 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
                 ),
               ),
 
-              // Daftar Transaksi Gabungan
+              // Daftar Transaksi
               Expanded(
                 child: transactionsAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator(color: AppColors.accentGold)),
+                  loading: () => const Center(child: CircularProgressIndicator(color: AppColors.accentEmerald)),
                   error: (err, _) => Center(child: Text('Error: $err')),
                   data: (allTransactions) {
-                    final filtered = allTransactions.where((tx) {
-                      if (_selectedWalletId != null && tx.walletId != _selectedWalletId) {
-                        return false;
-                      }
-                      if (_selectedType != null && tx.type != _selectedType) {
-                        return false;
-                      }
-                      return true;
-                    }).toList();
+                    final filtered = _applyFilters(allTransactions, walletMap);
 
                     if (filtered.isEmpty) {
                       return Center(
@@ -190,23 +259,67 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
                       );
                     }
 
-                    final walletMap = <String, Wallet>{};
-                    walletsAsync.whenData((wallets) {
-                      for (final w in wallets) {
-                        walletMap[w.id] = w;
+                    int sumIncome = 0;
+                    int sumExpense = 0;
+                    for (final tx in filtered) {
+                      if (tx.type == TransactionType.topUp) {
+                        sumIncome += tx.amount;
+                      } else if (tx.type == TransactionType.expense) {
+                        sumExpense += tx.amount;
                       }
-                    });
+                    }
 
-                    return ListView.separated(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.only(left: 16, right: 16, top: 4, bottom: 28),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final tx = filtered[index];
-                        final wallet = walletMap[tx.walletId];
-                        return _buildLuxuryTransactionTile(context, tx, wallet, isHidden);
-                      },
+                    return Column(
+                      children: [
+                        // Ringkasan Hasil Filter
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${filtered.length} transaksi',
+                                style: const TextStyle(fontSize: 12, color: Colors.white60),
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    isHidden ? '+••••' : '+${CurrencyFormatter.format(sumIncome)}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.income,
+                                    ),
+                                  ),
+                                  const Text('  •  ', style: TextStyle(color: Colors.white38)),
+                                  Text(
+                                    isHidden ? '-••••' : '-${CurrencyFormatter.format(sumExpense)}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.expense,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Expanded(
+                          child: ListView.separated(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.only(left: 16, right: 16, top: 4, bottom: 28),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final tx = filtered[index];
+                              final wallet = walletMap[tx.walletId];
+                              return _buildTransactionTile(context, tx, wallet, isHidden);
+                            },
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -218,7 +331,31 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
     );
   }
 
-  Widget _buildLuxuryTransactionTile(BuildContext context, Transaction tx, Wallet? wallet, bool isHidden) {
+  Widget _buildTypeChip(String label, String? type, Color selectedColor) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _selectedType == type,
+        selectedColor: selectedColor,
+        onSelected: (sel) => setState(() => _selectedType = (type == null || !sel) ? null : type),
+      ),
+    );
+  }
+
+  Widget _buildDateChip(String label, _DateRangeFilter range) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _dateFilter == range,
+        selectedColor: AppColors.accentEmerald.withValues(alpha: 0.25),
+        onSelected: (sel) => setState(() => _dateFilter = sel ? range : _DateRangeFilter.all),
+      ),
+    );
+  }
+
+  Widget _buildTransactionTile(BuildContext context, Transaction tx, Wallet? wallet, bool isHidden) {
     final isTopUp = tx.type == TransactionType.topUp;
     final isExpense = tx.type == TransactionType.expense;
 
@@ -248,62 +385,104 @@ class _AllHistoryScreenState extends ConsumerState<AllHistoryScreen> {
       decoration: BoxDecoration(
         color: AppColors.surfaceElevated.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.07),
-          width: 0.8,
-        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: color.withValues(alpha: 0.15),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Expanded(
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                       child: Text(
-                        tx.note?.isNotEmpty == true ? tx.note! : TransactionType.getLabel(tx.type),
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.white),
-                        overflow: TextOverflow.ellipsis,
+                        wallet?.name ?? 'Dompet',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.lightGold),
                       ),
                     ),
-                    if (wallet != null) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 0.5),
-                        ),
-                        child: Text(
-                          wallet.name,
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.lightGold),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(width: 6),
+                    Text(
+                      tx.category,
+                      style: const TextStyle(fontSize: 11, color: Colors.white60),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Text(dateString, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                const SizedBox(height: 4),
+                Text(
+                  (tx.note != null && tx.note!.isNotEmpty) ? tx.note! : TransactionType.getLabel(tx.type),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white, fontSize: 14),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  dateString,
+                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Text(
-            isHidden ? '••••••••' : '$sign${CurrencyFormatter.format(tx.amount.abs())}',
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                isHidden ? '••••••••' : '$sign${CurrencyFormatter.format(tx.amount)}',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: color),
+              ),
+              const SizedBox(height: 4),
+              InkWell(
+                onTap: () => _confirmDeleteTransaction(context, tx, wallet),
+                borderRadius: BorderRadius.circular(8),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(Icons.delete_outline_rounded, size: 17, color: Colors.white38),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteTransaction(BuildContext context, Transaction tx, Wallet? wallet) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus & Rollback Saldo?'),
+        content: Text(
+          'Transaksi sebesar ${CurrencyFormatter.format(tx.amount.abs())} pada ${wallet?.name ?? 'dompet'} akan dihapus, dan saldo dompet otomatis dikembalikan ke kondisi sebelumnya.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref.read(transactionRepositoryProvider).deleteTransaction(tx.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Transaksi dihapus dan saldo dikembalikan.')),
+                );
+              }
+            },
+            child: const Text('Hapus & Rollback'),
           ),
         ],
       ),

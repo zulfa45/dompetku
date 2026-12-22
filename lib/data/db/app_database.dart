@@ -78,7 +78,7 @@ class AppDatabase extends _$AppDatabase {
             ));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -93,6 +93,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.createTable(monthlyPlans);
+          }
+          if (from < 4) {
+            await restoreMissingDefaultWallets();
           }
         },
         beforeOpen: (details) async {
@@ -253,6 +256,86 @@ class AppDatabase extends _$AppDatabase {
           balance: Value(newBalance),
           updatedAt: Value(now),
         ),
+      );
+    });
+  }
+
+  /// Menghapus transaksi dan mengembalikan (rollback) saldo dompet secara atomic
+  Future<void> deleteTransactionAndRevertBalance(String transactionId) async {
+    await transaction(() async {
+      final tx = await (select(transactions)..where((t) => t.id.equals(transactionId)))
+          .getSingleOrNull();
+      if (tx == null) return;
+
+      final wallet = await getWalletById(tx.walletId);
+      if (wallet != null) {
+        int revertedBalance = wallet.balance;
+        if (tx.type == TransactionType.topUp) {
+          revertedBalance -= tx.amount;
+        } else if (tx.type == TransactionType.expense) {
+          revertedBalance += tx.amount;
+        } else if (tx.type == TransactionType.adjustment) {
+          revertedBalance -= tx.amount;
+        }
+
+        await (update(wallets)..where((t) => t.id.equals(wallet.id))).write(
+          WalletsCompanion(
+            balance: Value(revertedBalance),
+            updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+          ),
+        );
+      }
+
+      await (delete(transactions)..where((t) => t.id.equals(transactionId))).go();
+    });
+  }
+
+  /// Transfer saldo antar dompet (misal E-Wallet -> Uang Cash) secara atomic dengan opsional biaya admin
+  Future<void> transferBetweenWallets({
+    required String fromWalletId,
+    required String toWalletId,
+    required int amount,
+    int adminFee = 0,
+    String? note,
+    DateTime? timestamp,
+  }) async {
+    if (fromWalletId == toWalletId) {
+      throw Exception('Dompet asal dan tujuan tidak boleh sama');
+    }
+    if (amount <= 0) {
+      throw Exception('Nominal transfer harus lebih dari Rp0');
+    }
+    if (adminFee < 0) {
+      throw Exception('Biaya admin tidak boleh negatif');
+    }
+
+    await transaction(() async {
+      final fromWallet = await getWalletById(fromWalletId);
+      final toWallet = await getWalletById(toWalletId);
+      if (fromWallet == null || toWallet == null) {
+        throw Exception('Dompet asal atau tujuan tidak ditemukan');
+      }
+
+      final txTime = timestamp ?? DateTime.now();
+      final baseNote = (note != null && note.trim().isNotEmpty) ? note.trim() : null;
+
+      await addTransactionAndUpdateBalance(
+        walletId: fromWalletId,
+        type: TransactionType.expense,
+        amount: amount + adminFee,
+        category: TransactionCategory.transfer,
+        note: baseNote ??
+            'Transfer ke ${toWallet.name}${adminFee > 0 ? ' (Admin Rp$adminFee)' : ''}',
+        timestamp: txTime,
+      );
+
+      await addTransactionAndUpdateBalance(
+        walletId: toWalletId,
+        type: TransactionType.topUp,
+        amount: amount,
+        category: TransactionCategory.transfer,
+        note: baseNote ?? 'Terima dari ${fromWallet.name}',
+        timestamp: txTime,
       );
     });
   }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import '../../core/constants.dart';
 import '../../core/currency_formatter.dart';
+import '../../data/db/app_database.dart';
 import '../../data/providers.dart';
 import '../../platform/notification_parser.dart';
 import '../../platform/notifications.dart';
@@ -78,8 +80,81 @@ class _AiAgentScreenState extends ConsumerState<AiAgentScreen> {
     final snapshot = ref.read(financialSnapshotProvider);
     final aiService = ref.read(aiAgentServiceProvider);
 
-    // Jika mode offline (belum ada API Key), gunakan parser transaksi lokal
+    // Jika mode offline (belum ada API Key), gunakan parser rencana / transfer / transaksi lokal
     if (!_hasApiKey) {
+      final offlinePlans = aiService.parseOfflineMonthlyPlans(
+        text,
+        fallbackBudget: snapshot.monthlyIncome > 0
+            ? snapshot.monthlyIncome
+            : snapshot.totalWalletBalance,
+      );
+      if (offlinePlans != null && offlinePlans.isNotEmpty) {
+        final db = ref.read(databaseProvider);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        const uuid = Uuid();
+        final summaryLines = <String>[];
+
+        for (int i = 0; i < offlinePlans.length; i++) {
+          final item = offlinePlans[i];
+          await db.insertMonthlyPlan(
+            MonthlyPlansCompanion.insert(
+              id: uuid.v4(),
+              title: item.title,
+              allocationType: item.allocationType,
+              plannedAmount: item.plannedAmount,
+              createdAt: now + i,
+              updatedAt: now + i,
+            ),
+          );
+          summaryLines.add(
+            '• **${item.title}**: ${CurrencyFormatter.format(item.plannedAmount)}',
+          );
+        }
+
+        if (!mounted) return;
+        setState(() {
+          _messages.add(
+            _ChatMessage(
+              text: '📅 **Rencana Bulanan Otomatis Dibuat di Aplikasi!**\n\n'
+                  '${summaryLines.join('\n')}\n\n'
+                  'Anda dapat melihat dan memantau progresnya langsung di tab **Analitik → Rencana Bulanan**.',
+              isUser: false,
+              usedCloudAi: false,
+            ),
+          );
+          _isLoading = false;
+        });
+        _scrollToBottom();
+        return;
+      }
+
+      final chatTransfer = aiService.parseOfflineChatTransfer(text, snapshot.wallets);
+      if (chatTransfer != null) {
+        await ref.read(transactionRepositoryProvider).transferBetweenWallets(
+              fromWalletId: chatTransfer.fromWallet.id,
+              toWalletId: chatTransfer.toWallet.id,
+              amount: chatTransfer.amount,
+              note: chatTransfer.note,
+              timestamp: DateTime.now(),
+            );
+        if (!mounted) return;
+        setState(() {
+          _messages.add(
+            _ChatMessage(
+              text: '🔄 **Transfer Antar Dompet Berhasil!**\n\n'
+                  '• Nominal: **${CurrencyFormatter.format(chatTransfer.amount)}**\n'
+                  '• Dari: **${chatTransfer.fromWallet.name}**\n'
+                  '• Ke: **${chatTransfer.toWallet.name}**',
+              isUser: false,
+              usedCloudAi: false,
+            ),
+          );
+          _isLoading = false;
+        });
+        _scrollToBottom();
+        return;
+      }
+
       final chatTx = aiService.parseOfflineChatTransaction(text, snapshot.wallets);
       if (chatTx != null) {
         await ref.read(transactionRepositoryProvider).recordTransaction(
@@ -153,6 +228,78 @@ class _AiAgentScreenState extends ConsumerState<AiAgentScreen> {
           replyText +=
               '\n\n✅ *Tercatat ke **${wallet.name}** (${CurrencyFormatter.format(amount)})*';
         }
+      }
+    }
+
+    // Cek apakah Gemini AI menyertakan perintah transfer [[TRANSFER:...]]
+    final transferMatch = RegExp(r'\[\[TRANSFER:([^\]]+)\]\]').firstMatch(replyText);
+    if (transferMatch != null && snapshot.wallets.length >= 2) {
+      final parts = transferMatch.group(1)!.split('|');
+      if (parts.length >= 4) {
+        final amount = int.tryParse(parts[0].trim()) ?? 0;
+        final fromName = parts[1].trim().toLowerCase();
+        final toName = parts[2].trim().toLowerCase();
+        final note = parts[3].trim();
+
+        final fromWallet = snapshot.wallets.where((w) => w.name.toLowerCase() == fromName).firstOrNull;
+        final toWallet = snapshot.wallets.where((w) => w.name.toLowerCase() == toName).firstOrNull;
+
+        if (amount > 0 && fromWallet != null && toWallet != null && fromWallet.id != toWallet.id) {
+          await ref.read(transactionRepositoryProvider).transferBetweenWallets(
+                fromWalletId: fromWallet.id,
+                toWalletId: toWallet.id,
+                amount: amount,
+                note: note.isNotEmpty ? note : null,
+                timestamp: DateTime.now(),
+              );
+          replyText = replyText.replaceAll(transferMatch.group(0)!, '').trim();
+          replyText +=
+              '\n\n🔄 *Transfer ${CurrencyFormatter.format(amount)} (${fromWallet.name} → ${toWallet.name}) berhasil!*';
+        }
+      }
+    }
+
+    // Cek apakah Gemini AI menyertakan perintah pembuatan rencana bulanan [[PLAN:...]]
+    final planMatches = RegExp(r'\[\[PLAN:([^\]]+)\]\]').allMatches(replyText).toList();
+    if (planMatches.isNotEmpty) {
+      final db = ref.read(databaseProvider);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      const uuid = Uuid();
+      int createdCount = 0;
+
+      for (int i = 0; i < planMatches.length; i++) {
+        final match = planMatches[i];
+        final parts = match.group(1)!.split('|');
+        if (parts.length >= 3) {
+          final rawType = parts[0].trim();
+          final allocationType = (rawType == MonthlyPlanType.savingsInvest ||
+                  rawType == MonthlyPlanType.obligation ||
+                  rawType == MonthlyPlanType.spend)
+              ? rawType
+              : MonthlyPlanType.spend;
+          final title = parts[1].trim();
+          final amount = int.tryParse(parts[2].trim()) ?? 0;
+
+          if (title.isNotEmpty && amount > 0) {
+            await db.insertMonthlyPlan(
+              MonthlyPlansCompanion.insert(
+                id: uuid.v4(),
+                title: title,
+                allocationType: allocationType,
+                plannedAmount: amount,
+                createdAt: now + i,
+                updatedAt: now + i,
+              ),
+            );
+            createdCount++;
+          }
+        }
+        replyText = replyText.replaceAll(match.group(0)!, '').trim();
+      }
+
+      if (createdCount > 0) {
+        replyText +=
+            '\n\n📅 *$createdCount pos Rencana Bulanan otomatis ditambahkan ke tab Analitik & Keuangan!*';
       }
     }
 
@@ -249,10 +396,10 @@ class _AiAgentScreenState extends ConsumerState<AiAgentScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
                   children: [
+                    'Buatkan rencana bulanan dari gaji 3jt',
                     'Beli makan 25rb pakai Uang Cash',
                     'Analisis keuangan bulan ini',
                     'Kategori apa yang paling boros?',
-                    'Saran target tabungan saya',
                   ].map((prompt) {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -343,12 +490,14 @@ class _AiAgentScreenState extends ConsumerState<AiAgentScreen> {
                 ),
               ),
 
-              // Input Bar
+              // Input Bar (dengan margin bawah agar aman dari floating pill navbar)
               Container(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
                 decoration: BoxDecoration(
-                  color: AppColors.surface.withValues(alpha: 0.95),
-                  border: const Border(top: BorderSide(color: Colors.white10)),
+                  color: AppColors.surfaceElevated.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: AppColors.accentEmerald.withValues(alpha: 0.25)),
                 ),
                 child: Row(
                   children: [

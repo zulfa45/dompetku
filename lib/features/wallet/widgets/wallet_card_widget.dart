@@ -32,8 +32,19 @@ class WalletCardWidget extends StatelessWidget {
     }
   }
 
+  bool get _isCashWallet {
+    final lower = wallet.name.toLowerCase();
+    final hasApp = (wallet.androidPackage?.trim().isNotEmpty ?? false) ||
+        (wallet.deepLink?.trim().isNotEmpty ?? false);
+    return !hasApp && (lower.contains('cash') || lower.contains('tunai'));
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isCashWallet) {
+      return _buildCashBanknoteCard(context);
+    }
+
     final baseColor = _parseCardColor(wallet.colorHex);
     final darkerColor = HSLColor.fromColor(baseColor)
         .withLightness((HSLColor.fromColor(baseColor).lightness * 0.70).clamp(0.0, 1.0))
@@ -297,6 +308,184 @@ class WalletCardWidget extends StatelessWidget {
                               ),
                             ),
                         ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Desain khusus berbentuk uang kertas pecahan 18.000 untuk Uang Cash
+  Widget _buildCashBanknoteCard(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        splashColor: Colors.white12,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 340),
+          curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+          height: 206,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: const Color(0xFF1F6B48),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isSelected ? 0.65 : 0.35),
+                blurRadius: isSelected ? 24 : 12,
+                spreadRadius: isSelected ? 2 : 0,
+                offset: Offset(0, isSelected ? 12 : 6),
+              ),
+              if (isSelected)
+                BoxShadow(
+                  color: AppColors.accentEmerald.withValues(alpha: 0.4),
+                  blurRadius: 18,
+                  offset: const Offset(0, -2),
+                ),
+            ],
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFFF6E7B0)
+                  : const Color(0xFFD4AF37).withValues(alpha: 0.65),
+              width: isSelected ? 2.0 : 1.3,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
+                // Gambar Uang Kertas 18.000
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/uang_cash_18rb.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF2D8A5B), Color(0xFF1B5A3B)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Shading halus di sisi kiri bawah agar teks saldo kontras & jelas
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.12),
+                          Colors.black.withValues(alpha: 0.58),
+                        ],
+                        stops: const [0.35, 0.65, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Konten Teks & Saldo (di sisi kiri bawah agar potret & angka 18000 / 18 RB tetap terlihat jelas)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Container(
+                        constraints: const BoxConstraints(maxWidth: 225),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A2418).withValues(alpha: 0.84),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                            width: 1.0,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.payments_rounded, color: Color(0xFFF6E7B0), size: 13),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    wallet.name.toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFFF6E7B0),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.0,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accentEmerald.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    'UANG TUNAI',
+                                    style: TextStyle(
+                                      color: AppColors.accentEmerald,
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                CurrencyFormatter.format(wallet.balance, hide: isHidden),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              wallet.maskedLabel.isNotEmpty ? wallet.maskedLabel : 'TUNAI • IDR',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.72),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.2,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

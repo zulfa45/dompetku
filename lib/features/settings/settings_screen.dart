@@ -62,7 +62,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> with WidgetsBin
         child: SafeArea(
           child: ListView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
             children: [
               // SEKSI KEAMANAN
               _buildSectionHeader('KEAMANAN & KUNCI APLIKASI'),

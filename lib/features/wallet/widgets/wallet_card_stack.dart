@@ -198,7 +198,27 @@ class _WalletCardStackState extends State<WalletCardStack> {
                     icon: const Icon(Icons.open_in_new_rounded, size: 17),
                     label: const Text('Buka App'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentGold,
+                      backgroundColor: AppColors.accentEmerald,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      elevation: 4,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ] else if (widget.onAddTransaction != null) ...[
+                // Untuk Uang Cash / Dompet offline, tombol utama langsung Catat Transaksi
+                Expanded(
+                  flex: 4,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      widget.onAddTransaction!(wallet);
+                    },
+                    icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
+                    label: const Text('Catat'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentEmerald,
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 4,

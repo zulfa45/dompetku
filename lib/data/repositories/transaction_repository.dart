@@ -47,4 +47,28 @@ class TransactionRepository {
       note: note,
     );
   }
+
+  /// Menghapus transaksi dan mengembalikan saldo dompet secara atomic
+  Future<void> deleteTransaction(String transactionId) {
+    return _db.deleteTransactionAndRevertBalance(transactionId);
+  }
+
+  /// Transfer saldo antar dompet (dengan opsional biaya admin) secara atomic
+  Future<void> transferBetweenWallets({
+    required String fromWalletId,
+    required String toWalletId,
+    required int amount,
+    int adminFee = 0,
+    String? note,
+    DateTime? timestamp,
+  }) {
+    return _db.transferBetweenWallets(
+      fromWalletId: fromWalletId,
+      toWalletId: toWalletId,
+      amount: amount,
+      adminFee: adminFee,
+      note: note,
+      timestamp: timestamp,
+    );
+  }
 }
