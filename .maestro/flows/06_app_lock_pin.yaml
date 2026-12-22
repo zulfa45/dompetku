@@ -1,0 +1,38 @@
+appId: com.dompetku.dompetku
+tags:
+  - security
+  - pin
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# Aktifkan Kunci Aplikasi dengan PIN 123456
+- tapOn: "Pengaturan"
+- assertVisible: "Kunci Aplikasi"
+- tapOn: "Kunci Aplikasi"
+- assertVisible: "Atur PIN DompetKu"
+- tapOn: "PIN Baru (4-6 digit angka)"
+- inputText: "123456"
+- tapOn: "Konfirmasi PIN Baru"
+- inputText: "123456"
+- hideKeyboard
+- tapOn: "Simpan PIN"
+
+# Restart aplikasi tanpa clearState agar Layar Kunci Vault muncul
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "DompetKu Vault"
+    timeout: 15000
+
+# Masukkan PIN 1-2-3-4-5-6 pada keypad
+- tapOn: "1"
+- tapOn: "2"
+- tapOn: "3"
+- tapOn: "4"
+- tapOn: "5"
+- tapOn: "6"
+
+- extendedWaitUntil:
+    visible: "TOTAL VAULT BALANCE"
+    timeout: 10000

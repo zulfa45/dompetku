@@ -1,0 +1,22 @@
+appId: com.dompetku.dompetku
+tags:
+  - smoke
+---
+- runFlow: ../subflows/launch_to_home.yaml
+- assertVisible: "DANA"
+- assertVisible: "OVO"
+- assertVisible: "GOPAY"
+
+# Pindah ke tab Keuangan
+- tapOn: "Keuangan"
+- assertVisible: "Manajemen Keuangan"
+- assertVisible: "ARUS KAS BULAN INI"
+- assertVisible: "Kantong Tabungan"
+
+# Pindah ke tab AI Agent
+- tapOn: "AI Agent"
+- assertVisible: "DompetKu AI Agent"
+
+# Kembali ke tab Dompet
+- tapOn: "Dompet"
+- assertVisible: "TOTAL VAULT BALANCE"

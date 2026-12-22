@@ -1,0 +1,29 @@
+appId: com.dompetku.dompetku
+tags:
+  - finance
+  - ai
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# Tab Keuangan: buat target tabungan baru
+- tapOn: "Keuangan"
+- assertVisible: "Kantong Tabungan"
+- tapOn: "Buat Target"
+- assertVisible: "Buat Target Tabungan"
+- tapOn: "Nama Tabungan"
+- inputText: "Dana Darurat"
+- tapOn: "Target Nominal (Rp)"
+- inputText: "500000"
+- hideKeyboard
+- tapOn: "Simpan"
+- assertVisible: "Dana Darurat"
+
+# Tab AI Agent: catat transaksi & tanya analisis secara offline
+- tapOn: "AI Agent"
+- assertVisible: "DompetKu AI Agent"
+- tapOn: "Beli makan 25rb pakai Uang Cash"
+- assertVisible:
+    text: ".*Pengeluaran Hari Ini Tercatat.*"
+- tapOn: "Kategori apa yang paling boros?"
+- assertVisible:
+    text: ".*Makanan & Minuman.*"
