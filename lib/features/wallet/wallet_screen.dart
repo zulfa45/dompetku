@@ -368,7 +368,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> with WidgetsBinding
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
-      sheetAnimationStyle: const AnimationStyle(
+      sheetAnimationStyle: AnimationStyle(
         duration: Duration(milliseconds: 380),
         reverseDuration: Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
