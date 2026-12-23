@@ -1,11 +1,13 @@
-appId: com.dompetku.dompetku
+appId: com.ti23a2.dompetku
 tags:
   - wallet
   - transaction
 ---
 - runFlow: ../subflows/launch_to_home.yaml
 
-# Pilih kartu DANA lalu buka halaman detail
+# Buka daftar kartu terhubung lalu pilih kartu DANA
+- tapOn: "E-Wallet"
+- assertVisible: "E-Wallet & Dompet Terhubung"
 - tapOn: "DANA"
 - assertVisible: "Detail & Riwayat"
 - tapOn: "Detail & Riwayat"
@@ -26,9 +28,12 @@ tags:
 - tapOn: "Simpan Transaksi"
 - assertVisible: "Rp80.000"
 
-# Kembali ke layar utama dan buka Riwayat Gabungan
+# Kembali ke layar utama dan buka Riwayat & Audit Mutasi
 - back
-- tapOn: "Riwayat Transaksi"
-- assertVisible: "Semua Riwayat Transaksi"
+- extendedWaitUntil:
+    visible: "Saldo Total"
+    timeout: 8000
+- tapOn: "Semua"
+- assertVisible: "Riwayat & Audit Mutasi"
 - assertVisible: "+Rp100.000"
 - assertVisible: "-Rp20.000"

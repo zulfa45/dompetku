@@ -325,6 +325,44 @@ void main() {
       expect(updatedOvo?.balance, 100000);
       txList = await db.watchTransactionsForWallet(ovo.id).first;
       expect(txList.length, 1);
+
+      // Rollback juga transaksi top_up dan adjustment, serta aman untuk id tidak ditemukan
+      await txRepo.adjustBalance(walletId: ovo.id, targetBalance: 130000);
+      txList = await db.watchTransactionsForWallet(ovo.id).first;
+      final adjTx = txList.firstWhere((t) => t.type == TransactionType.adjustment);
+      await txRepo.deleteTransaction(adjTx.id);
+      expect((await walletRepo.getWalletById(ovo.id))?.balance, 100000);
+
+      final topUpTx = txList.firstWhere((t) => t.type == TransactionType.topUp);
+      await txRepo.deleteTransaction(topUpTx.id);
+      expect((await walletRepo.getWalletById(ovo.id))?.balance, 0);
+
+      await txRepo.deleteTransaction('non-existent-tx-id');
+      expect((await walletRepo.getWalletById(ovo.id))?.balance, 0);
+    });
+
+    test('Validasi error pada transfer antar dompet', () async {
+      await db.seedDefaultWallets();
+      final wallets = await walletRepo.getAllWallets();
+      final dana = wallets.firstWhere((w) => w.name == 'DANA');
+      final cash = wallets.firstWhere((w) => w.name == 'Uang Cash');
+
+      await expectLater(
+        () => txRepo.transferBetweenWallets(fromWalletId: dana.id, toWalletId: dana.id, amount: 10000),
+        throwsException,
+      );
+      await expectLater(
+        () => txRepo.transferBetweenWallets(fromWalletId: dana.id, toWalletId: cash.id, amount: 0),
+        throwsException,
+      );
+      await expectLater(
+        () => txRepo.transferBetweenWallets(fromWalletId: dana.id, toWalletId: cash.id, amount: 10000, adminFee: -1),
+        throwsException,
+      );
+      await expectLater(
+        () => txRepo.transferBetweenWallets(fromWalletId: dana.id, toWalletId: 'missing', amount: 10000),
+        throwsException,
+      );
     });
 
     test('seedDefaultWallets bersifat idempoten dan tidak menggandakan dompet', () async {

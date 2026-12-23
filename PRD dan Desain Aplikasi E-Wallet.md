@@ -11,7 +11,7 @@ Dokumen ini adalah Product Requirements Document (PRD) sekaligus panduan desain 
 
 Pengguna memiliki banyak e-wallet dan sering bingung memilih saat akan membayar di kasir. DompetKu menyelesaikan masalah tersebut dengan metafora dompet fisik premium: di dalamnya tersusun kartu-kartu bergaya kartu ATM eksklusif — satu kartu untuk setiap e-wallet — lengkap dengan saldo masing-masing. Pengguna membuka aplikasi, melihat seluruh saldo sekaligus, mengetuk kartu pilihan dengan animasi pegas yang halus, dan langsung diarahkan ke aplikasi e-wallet aslinya untuk menyelesaikan pembayaran di sana.
 
-- **Nama aplikasi:** DompetKu (`com.dompetku.dompetku`).
+- **Nama aplikasi:** DompetKu (`com.ti23a2.dompetku`).
 - **Sifat:** Aplikasi pribadi, dipakai sendiri, 100% offline, tanpa backend/server, tidak dipublikasikan untuk umum.
 - **Platform utama:** Android, dibangun dengan Flutter 3.29+ (Dart 3.7+). Fitur baca notifikasi otomatis berjalan secara natif di Android melalui `NotificationListenerService`.
 - **Dompet bawaan saat pertama dipasang:** DANA, OVO, GoPay, dan ShopeePay (otomatis di-seed saat database dibuat). Pengguna dapat menambah kartu kustom, mengubah detail, dan menghapus dompet sendiri.

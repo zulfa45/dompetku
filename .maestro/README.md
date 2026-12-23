@@ -1,6 +1,6 @@
 # Maestro E2E Tests — DompetKu
 
-Folder ini berisi skenario pengujian UI *End-to-End* (E2E) menggunakan **Maestro** untuk aplikasi Flutter Android **DompetKu** (`com.dompetku.dompetku`).
+Folder ini berisi skenario pengujian UI *End-to-End* (E2E) menggunakan **Maestro** untuk aplikasi Flutter Android **DompetKu** (`com.ti23a2.dompetku`).
 
 ## Prasyarat Menjalankan
 
@@ -12,13 +12,14 @@ Folder ini berisi skenario pengujian UI *End-to-End* (E2E) menggunakan **Maestro
 
 | Berkas | Deskripsi Pengujian |
 |---|---|
-| `subflows/launch_to_home.yaml` | Subflow pembuka: reset state, melewati Splash Screen hingga layar `TOTAL VAULT BALANCE` muncul |
-| `flows/01_smoke_navigation.yaml` | Verifikasi kartu bawaan dan perpindahan antar 3 tab (`Dompet`, `Keuangan`, `AI Agent`) |
-| `flows/02_wallet_transaction_and_history.yaml` | Pilih kartu DANA, catat Top Up & Pengeluaran, cek saldo akhir, serta cek Riwayat Gabungan |
-| `flows/03_privacy_and_custom_wallet.yaml` | Uji toggle Mode Privasi (`••••••••`) dan tambah kartu kustom (`Bank Jago`) |
-| `flows/04_finance_and_ai_agent.yaml` | Buat target tabungan di tab Keuangan serta uji catat transaksi & tanya jawab offline di AI Agent |
+| `subflows/launch_to_home.yaml` | Subflow pembuka: reset state, melewati Splash Screen hingga `PocketCardHolder` (`Saldo Total`) muncul |
+| `flows/01_smoke_navigation.yaml` | Verifikasi `PocketCardHolder`, modal `E-Wallet & Dompet Terhubung`, dan navigasi 4 tab (`Dompet`, `Analitik`, `AI Agent`, `Setelan`) |
+| `flows/02_wallet_transaction_and_history.yaml` | Pilih kartu DANA, catat Top Up & Pengeluaran, cek saldo akhir, serta cek `Riwayat & Audit Mutasi` |
+| `flows/03_privacy_and_custom_wallet.yaml` | Uji toggle Mode Privasi (`••••••••`) di tab Analitik dan tambah kartu kustom (`Bank Jago`) |
+| `flows/04_finance_and_ai_agent.yaml` | Buat target tabungan di tab Analitik serta uji rencana bulanan, catat transaksi, dan tanya jawab offline di `AI Agent` |
 | `flows/05_notification_simulation.yaml` | Uji fitur Simulasi Notifikasi Top Up di Pengaturan dan cek pembaruan saldo otomatis |
 | `flows/06_app_lock_pin.yaml` | Aktifkan kunci PIN (`123456`), restart aplikasi, dan verifikasi buka kunci lewat keypad |
+| `flows/07_wallet_transfer.yaml` | Uji tambah pemasukan via tombol cepat `Masuk` dan fitur `Transfer Antar Dompet` |
 
 ## Cara Menjalankan
 

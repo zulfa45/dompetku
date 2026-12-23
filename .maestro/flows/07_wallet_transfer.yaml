@@ -1,0 +1,33 @@
+appId: com.ti23a2.dompetku
+tags:
+  - wallet
+  - transfer
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# Tambah saldo ke DANA via tombol Masuk
+- tapOn: "Masuk"
+- assertVisible: "Pilih Dompet Pemasukan"
+- tapOn: "Lanjut"
+- assertVisible: "Catat Transaksi"
+- tapOn: "+Rp200.000"
+- tapOn: "Simpan Transaksi"
+- extendedWaitUntil:
+    visible: "Saldo Total"
+    timeout: 8000
+
+# Lakukan Transfer antar dompet dari layar utama
+- tapOn: "Transfer"
+- assertVisible: "Transfer Antar Dompet"
+- tapOn: "Nominal Transfer"
+- inputText: "100000"
+- hideKeyboard
+- tapOn: "Proses Transfer"
+
+- extendedWaitUntil:
+    visible: "Saldo Total"
+    timeout: 8000
+- tapOn: "Semua"
+- assertVisible: "Riwayat & Audit Mutasi"
+- assertVisible: "-Rp100.000"
+- assertVisible: "+Rp100.000"

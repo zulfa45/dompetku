@@ -234,6 +234,50 @@ void main() {
       expect(aiService.parseOfflineChatTransaction('Agenda harian saja 50rb', sampleWallets), isNull);
       expect(aiService.parseOfflineChatTransaction('Beli makan siang tadi', sampleWallets), isNull);
     });
+
+    test('parseOfflineChatTransfer mengenali urutan dompet asal/tujuan dan alias dompet', () {
+      final tr1 = aiService.parseOfflineChatTransfer('Transfer 100rb dari DANA ke Uang Cash', sampleWallets);
+      expect(tr1, isNotNull);
+      expect(tr1!.amount, 100000);
+      expect(tr1.fromWallet.id, 'w-dana');
+      expect(tr1.toWallet.id, 'w-cash');
+
+      final tr2 = aiService.parseOfflineChatTransfer('Pindah 50k dari tunai ke shopee', sampleWallets);
+      expect(tr2, isNotNull);
+      expect(tr2!.amount, 50000);
+      expect(tr2.fromWallet.id, 'w-cash');
+      expect(tr2.toWallet.id, 'w-shopee');
+
+      expect(aiService.parseOfflineChatTransfer('Transfer 50rb dari DANA', sampleWallets), isNull);
+      expect(aiService.parseOfflineChatTransfer('Kirim DANA ke Shopee', sampleWallets), isNull);
+      expect(aiService.parseOfflineChatTransfer('Transfer 50rb dari DANA ke Cash', [sampleWallets.first]), isNull);
+    });
+
+    test('parseOfflineMonthlyPlans mendukung skema 50/30/20, fallbackBudget, dan nominal spesifik per pos', () {
+      final auto503020 = aiService.parseOfflineMonthlyPlans('Buatkan rencana bulanan dari gaji 3jt');
+      expect(auto503020, isNotNull);
+      expect(auto503020!.length, 3);
+      expect(auto503020[0].allocationType, MonthlyPlanType.spend);
+      expect(auto503020[0].plannedAmount, 1500000);
+      expect(auto503020[1].allocationType, MonthlyPlanType.obligation);
+      expect(auto503020[1].plannedAmount, 900000);
+      expect(auto503020[2].allocationType, MonthlyPlanType.savingsInvest);
+      expect(auto503020[2].plannedAmount, 600000);
+
+      final fallbackUsed = aiService.parseOfflineMonthlyPlans('Atur rencana bulanan', fallbackBudget: 2000000);
+      expect(fallbackUsed, isNotNull);
+      expect(fallbackUsed![0].plannedAmount, 1000000);
+
+      final custom = aiService.parseOfflineMonthlyPlans(
+        'Alokasi bulanan: spend 1jt, tabungan 500rb, cicilan 300rb',
+      );
+      expect(custom, isNotNull);
+      expect(custom!.length, 3);
+      expect(custom.map((e) => e.plannedAmount).toList(), [1000000, 500000, 300000]);
+
+      expect(aiService.parseOfflineMonthlyPlans('Halo apa kabar', fallbackBudget: 2000000), isNull);
+      expect(aiService.parseOfflineMonthlyPlans('Buatkan rencana bulanan', fallbackBudget: 0), isNull);
+    });
   });
 
   group('AiAgentService Offline Advisor Branches Tests', () {

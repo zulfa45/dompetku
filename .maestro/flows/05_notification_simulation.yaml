@@ -1,4 +1,4 @@
-appId: com.dompetku.dompetku
+appId: com.ti23a2.dompetku
 tags:
   - settings
   - notification
@@ -18,6 +18,6 @@ tags:
 # Kembali ke tab Dompet dan pastikan saldo bertambah Rp50.000
 - back
 - extendedWaitUntil:
-    visible: "TOTAL VAULT BALANCE"
+    visible: "Saldo Total"
     timeout: 8000
 - assertVisible: "Rp50.000"

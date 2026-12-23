@@ -1,4 +1,4 @@
-package com.dompetku.dompetku
+package com.ti23a2.dompetku
 
 import android.app.Notification
 import android.content.Context

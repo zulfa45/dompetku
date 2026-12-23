@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kebijakan Privasi — DompetKu (com.ti23a2.dompetku)</title>
+  <style>
+    :root {
+      --bg: #050d0b;
+      --surface: #0a1b16;
+      --surface-elevated: #102a23;
+      --border: rgba(46, 229, 157, 0.25);
+      --accent: #2ee59d;
+      --gold: #e5c158;
+      --text: #f3f7f5;
+      --muted: #b7cbc3;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 16px 56px;
+      background: radial-gradient(circle at top right, rgba(46, 229, 157, 0.12), transparent 45%), var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.25;
+      color: #ffffff;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    h2 {
+      margin: 26px 0 10px;
+      font-size: 18px;
+      color: var(--accent);
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 15px;
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 14px;
+    }
+    li { margin-bottom: 8px; }
+    strong { color: #ffffff; }
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      color: #d1fae5;
+    }
+    .callout {
+      margin: 18px 0;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(46, 229, 157, 0.08);
+      border: 1px solid rgba(46, 229, 157, 0.28);
+      color: #e2f8ee;
+      font-size: 14.5px;
+    }
+    a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13.5px;
+      color: rgba(255, 255, 255, 0.58);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="badge">KEBIJAKAN PRIVASI RESMI</div>
+    <h1>Kebijakan Privasi — DompetKu</h1>
+    <div class="meta">
+      <strong>Nama Aplikasi:</strong> DompetKu &bull;
+      <strong>ID Paket Android:</strong> <code>com.ti23a2.dompetku</code><br />
+      <strong>Pengembang:</strong> zulfa45 &bull;
+      <strong>Pembaruan Terakhir:</strong> 23 Desember 2026
+    </div>
+
+    <p>
+      Kebijakan Privasi ini menjelaskan bagaimana aplikasi <strong>DompetKu</strong> mengelola informasi
+      saat Anda menggunakan aplikasi di perangkat Android Anda. DompetKu dirancang sebagai aplikasi
+      pencatatan keuangan pribadi yang mengutamakan penyimpanan lokal (<em>offline-first</em>) dan tidak
+      berafiliasi dengan penyedia layanan dompet digital pihak ketiga seperti DANA, OVO, GoPay,
+      atau ShopeePay.
+    </p>
+
+    <div class="callout">
+      <strong>Ringkasan Utama:</strong> DompetKu tidak memiliki server backend pengembang, tidak mewajibkan
+      pembuatan akun, tidak menampilkan iklan pihak ketiga, dan tidak menjual atau menyewakan data
+      pengguna kepada pihak mana pun.
+    </div>
+
+    <h2>1. Informasi yang Disimpan Secara Lokal di Perangkat</h2>
+    <p>
+      Seluruh data yang Anda masukkan ke dalam DompetKu disimpan secara lokal di memori internal
+      perangkat Anda (menggunakan basis data SQLite/Drift, <code>SharedPreferences</code>, serta
+      <code>FlutterSecureStorage</code> terenkripsi perangkat):
+    </p>
+    <ul>
+      <li><strong>Data Dompet &amp; Transaksi:</strong> Nama dompet, warna kartu, label samaran dekoratif, saldo tercatat, riwayat pemasukan/pengeluaran/penyesuaian saldo, kantong target tabungan, serta rencana alokasi bulanan.</li>
+      <li><strong>Preferensi &amp; Keamanan Aplikasi:</strong> Pengaturan sembunyikan saldo, status kunci aplikasi, hash kriptografis PIN lokal (bukan PIN mentah dan bukan PIN akun e-wallet asli Anda), serta API Key opsional bila Anda memilih menambahkannya.</li>
+      <li><strong>Tidak Mengakses Kredensial E-Wallet Asli:</strong> DompetKu tidak pernah meminta, mengumpulkan, atau menyimpan nomor HP akun e-wallet, kata sandi, kode OTP, maupun PIN transaksi aplikasi pembayaran resmi Anda.</li>
+    </ul>
+
+    <h2>2. Izin Perangkat yang Digunakan</h2>
+    <ul>
+      <li>
+        <strong>Akses Notifikasi Android (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code> — Opsional):</strong>
+        Izin ini sepenuhnya opsional dan hanya aktif bila Anda mengaktifkannya secara eksplisit di
+        pengaturan sistem Android. Saat aktif, DompetKu hanya membaca teks notifikasi transaksi yang
+        masuk secara lokal di perangkat Anda (beserta waktu notifikasi) untuk mendeteksi nominal
+        transaksi dan memperbarui catatan dompet terkait. Teks notifikasi disimpan sementara di
+        antrean lokal perangkat sampai diproses dan tidak dikirim ke server pengembang.
+      </li>
+      <li>
+        <strong>Autentikasi Biometrik (<code>USE_BIOMETRIC</code> / <code>USE_FINGERPRINT</code> — Opsional):</strong>
+        Digunakan hanya jika Anda mengaktifkan fitur Kunci Aplikasi dengan sidik jari atau pemindai
+        wajah. Proses verifikasi biometrik ditangani sepenuhnya oleh sistem operasi Android; DompetKu
+        tidak pernah mengakses, membaca, atau menyimpan data biometrik Anda.
+      </li>
+      <li>
+        <strong>Peluncuran Aplikasi Terpasang (<code>&lt;queries&gt;</code>):</strong>
+        Digunakan semata-mata agar tombol pintas <em>Buka App</em> dapat membuka aplikasi e-wallet
+        tujuan yang sudah terpasang di perangkat Anda (atau mengarahkan ke Play Store jika belum
+        terpasang).
+      </li>
+    </ul>
+
+    <h2>3. Fitur AI Agent Opsional &amp; Pemrosesan Pihak Ketiga</h2>
+    <p>
+      Fitur <strong>DompetKu AI Agent</strong> secara bawaan berjalan secara <strong>offline</strong> di
+      perangkat Anda menggunakan mesin aturan lokal.
+    </p>
+    <p>
+      Namun, apabila Anda <strong>secara sukarela</strong> memasukkan API Key pribadi milik Anda
+      (Google AI Studio / Vertex AI) di dalam aplikasi:
+    </p>
+    <ul>
+      <li>Pertanyaan chat Anda beserta ringkasan kategori/saldo lokal yang dibutuhkan untuk menjawab pertanyaan (atau cuplikan teks notifikasi bila fitur validasi notifikasi AI diaktifkan) akan dikirimkan langsung dari perangkat Anda ke endpoint <strong>Google Gemini API</strong> (<code>generativelanguage.googleapis.com</code> / <code>aiplatform.googleapis.com</code>).</li>
+      <li>Pemrosesan data oleh layanan Gemini tersebut tunduk pada Kebijakan Privasi Google (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>).</li>
+      <li>Jika Anda mengosongkan API Key, tidak ada data keuangan maupun notifikasi yang dikirim keluar dari perangkat Anda.</li>
+    </ul>
+
+    <h2>4. Pembagian Data, Analitik, dan Iklan</h2>
+    <p>
+      DompetKu tidak mengintegrasikan SDK periklanan, tidak menggunakan pelacak analitik pihak ketiga,
+      dan tidak membagikan data pribadi maupun data keuangan Anda kepada pengiklan atau broker data.
+    </p>
+
+    <h2>5. Retensi dan Penghapusan Data</h2>
+    <p>
+      Anda memiliki kendali penuh atas seluruh data Anda karena data tersimpan di perangkat Anda sendiri:
+    </p>
+    <ul>
+      <li>Anda dapat menghapus riwayat transaksi, target tabungan, rencana bulanan, maupun kartu dompet secara langsung dari dalam aplikasi.</li>
+      <li>Anda dapat menghapus API Key atau menonaktifkan Kunci Aplikasi kapan saja di menu Pengaturan / AI Agent.</li>
+      <li>Anda dapat mencabut izin <em>Akses Notifikasi</em> kapan saja melalui Pengaturan Android &rarr; Akses Notifikasi.</li>
+      <li>Melakukan <strong>Hapus Data Aplikasi</strong> di pengaturan Android atau melakukan <strong>Uninstall</strong> aplikasi akan menghapus seluruh basis data lokal DompetKu secara permanen dari perangkat Anda.</li>
+    </ul>
+
+    <h2>6. Privasi Anak</h2>
+    <p>
+      Aplikasi ini ditujukan untuk pengelolaan catatan keuangan pribadi pengguna umum dan tidak
+      dirancang untuk mengumpulkan informasi pribadi dari anak-anak di bawah usia yang dipersyaratkan
+      oleh hukum yang berlaku.
+    </p>
+
+    <h2>7. Perubahan Kebijakan Privasi</h2>
+    <p>
+      Kebijakan Privasi ini dapat diperbarui sewaktu-waktu apabila terdapat penambahan fitur atau
+      penyesuaian ketentuan layanan. Pembaruan akan ditampilkan langsung di halaman ini beserta
+      tanggal pembaruan terbaru di bagian atas.
+    </p>
+
+    <h2>8. Hubungi Kami</h2>
+    <p>
+      Apabila Anda memiliki pertanyaan, masukan, atau permintaan terkait privasi dan data pengguna pada
+      aplikasi DompetKu (<code>com.ti23a2.dompetku</code>), silakan hubungi pengembang melalui email:
+      <br />
+      <strong>Email:</strong> <a href="mailto:zulfazaidan8@gmail.com">zulfazaidan8@gmail.com</a>
+    </p>
+
+    <footer>
+      &copy; 2026 DompetKu (com.ti23a2.dompetku) &bull; Halaman Kebijakan Privasi Resmi
+    </footer>
+  </main>
+</body>
+</html>

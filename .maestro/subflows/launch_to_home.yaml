@@ -1,7 +1,7 @@
-appId: com.dompetku.dompetku
+appId: com.ti23a2.dompetku
 ---
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "TOTAL VAULT BALANCE"
+    visible: "Saldo Total"
     timeout: 15000

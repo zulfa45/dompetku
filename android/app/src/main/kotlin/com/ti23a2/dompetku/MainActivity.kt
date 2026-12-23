@@ -1,4 +1,4 @@
-package com.dompetku.dompetku
+package com.ti23a2.dompetku
 
 import android.content.Intent
 import android.provider.Settings

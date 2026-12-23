@@ -1,4 +1,4 @@
-appId: com.dompetku.dompetku
+appId: com.ti23a2.dompetku
 tags:
   - security
   - pin
@@ -34,5 +34,5 @@ tags:
 - tapOn: "6"
 
 - extendedWaitUntil:
-    visible: "TOTAL VAULT BALANCE"
+    visible: "Saldo Total"
     timeout: 10000
