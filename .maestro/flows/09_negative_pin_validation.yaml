@@ -1,0 +1,64 @@
+appId: com.ti23a2.dompetku
+tags:
+  - security
+  - pin
+  - validation
+  - negative
+---
+- runFlow: ../subflows/launch_to_home.yaml
+
+# PIN yang terlalu pendek harus ditolak saat pembuatan PIN.
+- tapOn:
+    point: "80%,92%"
+- assertVisible: "(?s).*Pengaturan.*"
+- tapOn: "(?s).*Kunci Aplikasi.*"
+- assertVisible: "(?s).*Atur PIN DompetKu.*"
+- tapOn: "PIN Baru (4-6 digit angka)"
+- inputText: "123"
+- tapOn: "Konfirmasi PIN Baru"
+- inputText: "123"
+- hideKeyboard
+- tapOn: "Simpan PIN"
+- assertVisible: "PIN harus terdiri dari 4 sampai 6 digit angka"
+- tapOn: "Batal"
+
+# Atur PIN valid, lalu pastikan PIN buka kunci yang salah tetap ditolak.
+- tapOn: "(?s).*Kunci Aplikasi.*"
+- assertVisible: "(?s).*Atur PIN DompetKu.*"
+- tapOn: "PIN Baru (4-6 digit angka)"
+- inputText: "123456"
+- tapOn: "Konfirmasi PIN Baru"
+- inputText: "123456"
+- hideKeyboard
+- tapOn: "Simpan PIN"
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "(?s).*DompetKu Vault.*"
+    timeout: 15000
+- tapOn: "0"
+- tapOn: "0"
+- tapOn: "0"
+- tapOn: "0"
+- tapOn: "0"
+- tapOn: "0"
+- assertVisible: 'PIN salah\. Silakan coba lagi\.'
+- assertVisible: "(?s).*DompetKu Vault.*"
+- assertNotVisible: "(?s).*Saldo Total.*"
+
+# Buka dengan PIN yang benar dan nonaktifkan kunci sebagai cleanup.
+- tapOn: "1"
+- tapOn: "2"
+- tapOn: "3"
+- tapOn: "4"
+- tapOn: "5"
+- tapOn: "6"
+- extendedWaitUntil:
+    visible: "(?s).*Saldo Total.*"
+    timeout: 10000
+- tapOn:
+    point: "80%,92%"
+- assertVisible: "(?s).*Pengaturan.*"
+- tapOn: "(?s).*Kunci Aplikasi.*"
+- assertNotVisible: "Ubah PIN Lokal"

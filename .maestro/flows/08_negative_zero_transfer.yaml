@@ -1,0 +1,15 @@
+appId: com.ti23a2.dompetku
+tags:
+  - wallet
+  - validation
+  - negative
+---
+- runFlow: ../subflows/launch_to_home.yaml
+- tapOn: "Transfer"
+- assertVisible: "(?s).*Transfer Antar Dompet.*"
+- hideKeyboard
+- tapOn: "Proses Transfer"
+- assertVisible: "(?s).*Transfer Antar Dompet.*"
+- extendedWaitUntil:
+    visible: "Nominal transfer harus lebih dari Rp0"
+    timeout: 3000

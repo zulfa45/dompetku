@@ -20,6 +20,12 @@ Folder ini berisi skenario pengujian UI *End-to-End* (E2E) menggunakan **Maestro
 | `flows/05_notification_simulation.yaml` | Uji fitur Simulasi Notifikasi Top Up di Pengaturan dan cek pembaruan saldo otomatis |
 | `flows/06_app_lock_pin.yaml` | Aktifkan kunci PIN (`123456`), restart aplikasi, dan verifikasi buka kunci lewat keypad |
 | `flows/07_wallet_transfer.yaml` | Uji tambah pemasukan via tombol cepat `Masuk` dan fitur `Transfer Antar Dompet` |
+| `flows/08_negative_zero_transfer.yaml` | Verifikasi transfer nominal Rp0 ditolak dengan pesan validasi |
+| `flows/09_negative_pin_validation.yaml` | Uji penolakan PIN baru terlalu pendek dan PIN buka kunci yang salah |
+| `flows/10_negative_pin_confirmation_mismatch.yaml` | Verifikasi PIN ditolak jika konfirmasinya berbeda |
+| `flows/11_negative_empty_custom_wallet.yaml` | Verifikasi kartu kustom tanpa nama ditolak |
+| `flows/12_negative_zero_transaction.yaml` | Verifikasi transaksi dengan nominal Rp0 ditolak |
+| `flows/13_negative_same_wallet_transfer.yaml` | Verifikasi transfer ke dompet asal sendiri ditolak |
 
 ## Cara Menjalankan
 

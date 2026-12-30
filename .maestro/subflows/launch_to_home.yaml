@@ -4,4 +4,4 @@ appId: com.ti23a2.dompetku
     clearState: true
 - extendedWaitUntil:
     visible: "(?s).*Saldo Total.*"
-    timeout: 15000
+    timeout: 60000

@@ -1,0 +1,23 @@
+appId: com.ti23a2.dompetku
+tags:
+  - security
+  - pin
+  - validation
+  - negative
+---
+- runFlow: ../subflows/launch_to_home.yaml
+- tapOn:
+    point: "80%,92%"
+- assertVisible: "(?s).*Pengaturan.*"
+- tapOn: "(?s).*Kunci Aplikasi.*"
+- assertVisible: "(?s).*Atur PIN DompetKu.*"
+- tapOn: "PIN Baru (4-6 digit angka)"
+- inputText: "123456"
+- tapOn: "Konfirmasi PIN Baru"
+- inputText: "654321"
+- hideKeyboard
+- tapOn: "Simpan PIN"
+- assertVisible: "Konfirmasi PIN tidak cocok"
+- assertVisible: "(?s).*Atur PIN DompetKu.*"
+- tapOn: "Batal"
+- assertVisible: "(?s).*Pengaturan.*"

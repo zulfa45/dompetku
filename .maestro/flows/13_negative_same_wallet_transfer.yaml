@@ -1,0 +1,22 @@
+appId: com.ti23a2.dompetku
+tags:
+  - transfer
+  - validation
+  - negative
+---
+- runFlow: ../subflows/launch_to_home.yaml
+- tapOn: "Transfer"
+- assertVisible: "(?s).*Transfer Antar Dompet.*"
+- tapOn: "(?s).*Ke Dompet.*OVO.*"
+- tapOn: "DANA"
+- assertVisible: "(?s).*Transfer Antar Dompet.*"
+- inputText: "10000"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Proses Transfer"
+    direction: DOWN
+- tapOn: "Proses Transfer"
+- assertVisible: "(?s).*Transfer Antar Dompet.*"
+- extendedWaitUntil:
+    visible: 'Dompet asal dan tujuan harus berbeda'
+    timeout: 3000

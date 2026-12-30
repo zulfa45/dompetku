@@ -1,0 +1,25 @@
+appId: com.ti23a2.dompetku
+tags:
+  - wallet
+  - validation
+  - negative
+---
+- runFlow: ../subflows/launch_to_home.yaml
+- tapOn: "E-Wallet"
+- assertVisible: "(?s).*E-Wallet & Dompet Terhubung.*"
+- tapOn: "Tambah"
+- assertVisible: "(?s).*Tambah Kartu Dompet.*"
+- swipe:
+    start: "90%,20%"
+    end: "10%,20%"
+- swipe:
+    start: "90%,20%"
+    end: "10%,20%"
+- tapOn: "(?s).*Kustom.*"
+- scrollUntilVisible:
+    element: "Tambahkan Kartu"
+    direction: DOWN
+- tapOn: "Tambahkan Kartu"
+- assertVisible: "Nama dompet wajib diisi"
+- assertVisible: "(?s).*Tambah Kartu Dompet.*"
+- back

@@ -1,0 +1,22 @@
+appId: com.ti23a2.dompetku
+tags:
+  - transaction
+  - validation
+  - negative
+---
+- runFlow: ../subflows/launch_to_home.yaml
+- tapOn: "E-Wallet"
+- assertVisible: "(?s).*E-Wallet & Dompet Terhubung.*"
+- tapOn:
+    point: "50%,38%"
+- tapOn:
+    point: "50%,38%"
+- assertVisible: "(?s).*Riwayat Transaksi.*"
+- tapOn: "Transaksi"
+- assertVisible: "(?s).*Catat Transaksi.*"
+- hideKeyboard
+- tapOn: "Simpan Transaksi"
+- assertVisible: "(?s).*Catat Transaksi.*"
+- extendedWaitUntil:
+    visible: 'Nominal harus lebih dari Rp0'
+    timeout: 3000
