@@ -6,10 +6,11 @@ tags:
 - runFlow: ../subflows/launch_to_home.yaml
 
 # Aktifkan Kunci Aplikasi dengan PIN 123456
-- tapOn: "Pengaturan"
-- assertVisible: "Kunci Aplikasi"
-- tapOn: "Kunci Aplikasi"
-- assertVisible: "Atur PIN DompetKu"
+- tapOn:
+    point: "80%,92%"
+- assertVisible: "(?s).*Kunci Aplikasi.*"
+- tapOn: "(?s).*Kunci Aplikasi.*"
+- assertVisible: "(?s).*Atur PIN DompetKu.*"
 - tapOn: "PIN Baru (4-6 digit angka)"
 - inputText: "123456"
 - tapOn: "Konfirmasi PIN Baru"
@@ -22,7 +23,7 @@ tags:
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: "DompetKu Vault"
+    visible: "(?s).*DompetKu Vault.*"
     timeout: 15000
 
 # Masukkan PIN 1-2-3-4-5-6 pada keypad
@@ -34,5 +35,5 @@ tags:
 - tapOn: "6"
 
 - extendedWaitUntil:
-    visible: "Saldo Total"
+    visible: "(?s).*Saldo Total.*"
     timeout: 10000

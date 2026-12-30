@@ -1,0 +1,14 @@
+appId: com.dompetku.dompetku
+tags:
+  - e2e
+  - regression
+---
+# Entry point Maestro untuk menjalankan seluruh skenario E2E DompetKu.
+# Setiap flow di bawah melakukan clearState sendiri sehingga dapat dijalankan
+# berurutan tanpa bergantung pada data dari flow sebelumnya.
+- runFlow: .maestro/flows/01_smoke_navigation.yaml
+- runFlow: .maestro/flows/02_wallet_transaction_and_history.yaml
+- runFlow: .maestro/flows/03_privacy_and_custom_wallet.yaml
+- runFlow: .maestro/flows/04_finance_and_ai_agent.yaml
+- runFlow: .maestro/flows/05_notification_simulation.yaml
+- runFlow: .maestro/flows/06_app_lock_pin.yaml

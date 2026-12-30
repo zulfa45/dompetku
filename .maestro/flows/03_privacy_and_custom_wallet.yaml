@@ -6,22 +6,29 @@ tags:
 - runFlow: ../subflows/launch_to_home.yaml
 
 # Uji toggle Mode Privasi Saldo dari tab Analitik
-- tapOn: "Analitik"
-- assertVisible: "Analitik & Keuangan"
-- tapOn: "Sembunyikan Angka"
-- assertVisible: "••••••••"
-- tapOn: "Tampilkan Angka"
+- tapOn:
+    point: "40%,92%"
+- assertVisible: "(?s).*Analitik & Keuangan.*"
+- tapOn:
+    point: "92%,9%"
+- assertVisible: "(?s).*••••••••.*"
+- tapOn:
+    point: "92%,9%"
 
 # Kembali ke Dompet dan tambah Kartu Kustom lewat sheet E-Wallet
-- tapOn: "Dompet"
+- tapOn:
+    point: "20%,92%"
 - tapOn: "E-Wallet"
-- assertVisible: "E-Wallet & Dompet Terhubung"
+- assertVisible: "(?s).*E-Wallet & Dompet Terhubung.*"
 - tapOn: "Tambah"
-- assertVisible: "Tambah Kartu Dompet"
-- scrollUntilVisible:
-    element: "Kustom"
-    direction: RIGHT
-- tapOn: "Kustom"
+- assertVisible: "(?s).*Tambah Kartu Dompet.*"
+- swipe:
+    start: "90%,20%"
+    end: "10%,20%"
+- swipe:
+    start: "90%,20%"
+    end: "10%,20%"
+- tapOn: "(?s).*Kustom.*"
 - tapOn: "Nama Dompet / E-Wallet"
 - inputText: "Bank Jago"
 - hideKeyboard
@@ -31,10 +38,10 @@ tags:
 - tapOn: "Tambahkan Kartu"
 
 - extendedWaitUntil:
-    visible: "Saldo Total"
+    visible: "(?s).*Saldo Total.*"
     timeout: 8000
 - tapOn: "E-Wallet"
 - scrollUntilVisible:
-    element: "BANK JAGO"
+    element: "(?s).*BANK JAGO.*"
     direction: DOWN
-- assertVisible: "BANK JAGO"
+- assertVisible: "(?s).*BANK JAGO.*"

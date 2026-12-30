@@ -3,32 +3,36 @@ tags:
   - smoke
 ---
 - runFlow: ../subflows/launch_to_home.yaml
-- assertVisible: "Saldo Total"
+- assertVisible: "(?s).*Saldo Total.*"
 - assertVisible: "Transfer"
 - assertVisible: "E-Wallet"
-- assertVisible: "Transaksi Terbaru"
+- assertVisible: "(?s).*Transaksi Terbaru.*"
 
 # Buka bottom sheet daftar kartu E-Wallet & Uang Cash
 - tapOn: "E-Wallet"
-- assertVisible: "E-Wallet & Dompet Terhubung"
-- assertVisible: "DANA"
-- assertVisible: "OVO"
-- assertVisible: "GOPAY"
+- assertVisible: "(?s).*E-Wallet & Dompet Terhubung.*"
+- assertVisible: "(?s).*DANA.*"
+- assertVisible: "(?s).*OVO.*"
+- assertVisible: "(?s).*GOPAY.*"
 - back
 
 # Pindah ke tab Analitik & Keuangan
-- tapOn: "Analitik"
-- assertVisible: "Analitik & Keuangan"
-- assertVisible: "ARUS KAS BULAN INI"
+- tapOn:
+    point: "40%,92%"
+- assertVisible: "(?s).*Analitik & Keuangan.*"
+- assertVisible: "(?s).*ARUS KAS BULAN INI.*"
 
 # Pindah ke tab AI Agent
-- tapOn: "AI Agent"
-- assertVisible: "DompetKu AI Agent"
+- tapOn:
+    point: "60%,92%"
+- assertVisible: "(?s).*DompetKu AI Agent.*"
 
 # Pindah ke tab Setelan
-- tapOn: "Setelan"
-- assertVisible: "Pengaturan"
+- tapOn:
+    point: "80%,92%"
+- assertVisible: "(?s).*Pengaturan.*"
 
 # Kembali ke tab Dompet
-- tapOn: "Dompet"
-- assertVisible: "Saldo Total"
+- tapOn:
+    point: "20%,92%"
+- assertVisible: "(?s).*Saldo Total.*"

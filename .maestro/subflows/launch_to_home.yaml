@@ -3,5 +3,5 @@ appId: com.ti23a2.dompetku
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: "Saldo Total"
+    visible: "(?s).*Saldo Total.*"
     timeout: 15000

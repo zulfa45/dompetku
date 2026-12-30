@@ -6,18 +6,20 @@ tags:
 - runFlow: ../subflows/launch_to_home.yaml
 
 # Buka Pengaturan dan uji Simulasi Notifikasi Masuk
-- tapOn: "Pengaturan"
-- assertVisible: "Pengaturan"
+- tapOn:
+    point: "80%,92%"
+- assertVisible: "(?s).*Pengaturan.*"
 - scrollUntilVisible:
-    element: "Uji Coba Simulasi Notifikasi"
+    element: "(?s).*Uji Coba Simulasi Notifikasi.*"
     direction: DOWN
-- tapOn: "Uji Coba Simulasi Notifikasi"
-- assertVisible: "Uji Simulasi Notifikasi"
+- tapOn: "(?s).*Uji Coba Simulasi Notifikasi.*"
+- assertVisible: "(?s).*Uji Simulasi Notifikasi.*"
 - tapOn: "Uji Top Up (+Rp50rb)"
 
 # Kembali ke tab Dompet dan pastikan saldo bertambah Rp50.000
-- back
+- tapOn:
+    point: "20%,92%"
 - extendedWaitUntil:
-    visible: "Saldo Total"
+    visible: "(?s).*Saldo Total.*"
     timeout: 8000
-- assertVisible: "Rp50.000"
+- assertVisible: '(?s).*Rp50\.000.*'

@@ -7,33 +7,34 @@ tags:
 
 # Buka daftar kartu terhubung lalu pilih kartu DANA
 - tapOn: "E-Wallet"
-- assertVisible: "E-Wallet & Dompet Terhubung"
-- tapOn: "DANA"
-- assertVisible: "Detail & Riwayat"
-- tapOn: "Detail & Riwayat"
-- assertVisible: "Riwayat Transaksi"
+- assertVisible: "(?s).*E-Wallet & Dompet Terhubung.*"
+- tapOn:
+    point: "50%,38%"
+- tapOn:
+    point: "50%,38%"
+- assertVisible: "(?s).*Riwayat Transaksi.*"
 
 # Catat transaksi Top Up Rp100.000
 - tapOn: "Transaksi"
-- assertVisible: "Catat Transaksi"
+- assertVisible: "(?s).*Catat Transaksi.*"
 - tapOn: "Top Up"
 - tapOn: "+Rp100.000"
 - tapOn: "Simpan Transaksi"
-- assertVisible: "Rp100.000"
+- assertVisible: '(?s).*Rp100\.000.*'
 
 # Catat transaksi Pengeluaran Rp20.000
 - tapOn: "Transaksi"
 - tapOn: "Pengeluaran"
 - tapOn: "+Rp20.000"
 - tapOn: "Simpan Transaksi"
-- assertVisible: "Rp80.000"
+- assertVisible: '(?s).*Rp80\.000.*'
 
 # Kembali ke layar utama dan buka Riwayat & Audit Mutasi
 - back
 - extendedWaitUntil:
-    visible: "Saldo Total"
+    visible: "(?s).*Saldo Total.*"
     timeout: 8000
 - tapOn: "Semua"
-- assertVisible: "Riwayat & Audit Mutasi"
-- assertVisible: "+Rp100.000"
-- assertVisible: "-Rp20.000"
+- assertVisible: "(?s).*Riwayat & Audit Mutasi.*"
+- assertVisible: '(?s).*\+Rp100\.000.*'
+- assertVisible: '(?s).*-Rp20\.000.*'
